@@ -89,9 +89,6 @@
 .wb-root .wb-send,.wb-panel .wb-send { margin-left:auto; background:var(--accent); color:var(--on-accent); border:none; width:31px; height:31px; padding:0; border-radius:7px; font-size:17px; display:grid; place-items:center; }
 .wb-root .wb-send:hover,.wb-panel .wb-send:hover { background:var(--accent-hover); }
 .wb-composer-note { text-align:center; color:var(--text-3); font-size:9px; margin:9px 0 0; line-height:1.5; }
-.wb-run-controls { display:flex; gap:10px; align-items:center; margin-bottom:9px; font-size:10px; color:var(--text-2); }
-.wb-run-controls button { padding:4px 7px; font-size:10px; display:flex; align-items:center; gap:6px; }
-.wb-run-controls>span { margin-right:auto; }
 .wb-danger-text { color:var(--danger)!important; }
 .wb-attachment-list { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:9px; }
 .wb-attachment-list>span { background:var(--bg-elevated); display:flex; gap:6px; align-items:center; border-radius:5px; padding:5px 7px; font-size:10px; border:1px solid var(--border); }

@@ -3,9 +3,6 @@ import {
   ArchiveRestore,
   ArrowDown,
   Files,
-  Pause,
-  Play,
-  Square,
   Zap,
 } from "lucide-react";
 import { Spinner, toast, useConfirm } from "../../ui";
@@ -622,45 +619,6 @@ export default function WorkbenchChat({
             <ArrowDown size={15} />
             查看最新进展
           </button>
-        )}
-        {active && (
-          <div className="wb-run-controls">
-            <span>对话处理</span>
-            {["PAUSED", "PAUSED_QUOTA", "PAUSED_LIMIT"].includes(run.status) ? (
-              <button
-                aria-label="继续对话处理"
-                disabled={controlling || !!state.revoked}
-                onClick={() => void control("resume")}
-              >
-                <Play size={13} />
-                继续
-              </button>
-            ) : (
-              <button
-                aria-label="暂停对话处理"
-                disabled={
-                  controlling ||
-                  !!state.revoked ||
-                  ["PAUSING", "CANCELLING"].includes(run.status)
-                }
-                onClick={() => void control("pause")}
-              >
-                <Pause size={13} />
-                暂停
-              </button>
-            )}
-            <button
-              aria-label="停止对话处理"
-              disabled={
-                controlling || !!state.revoked || run.status === "CANCELLING"
-              }
-              onClick={() => void control("stop")}
-            >
-              <Square size={13} />
-              停止
-            </button>
-            <span className="ws-control-note">项目工作可从消息中的工作编号查看</span>
-          </div>
         )}
         {(run?.status === "FAILED" ||
           (!active && Boolean(state.data?.messages.slice().reverse().find((m) => m.role === "assistant")?.metadata?.interrupted))) && (

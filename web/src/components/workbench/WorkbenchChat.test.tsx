@@ -70,18 +70,17 @@ it('does not query all projects when a new draft has no result context', () => {
   expect(screen.queryByText('项目成果 · 项目 #1')).toBeNull();
   expect(mocks.get).not.toHaveBeenCalled();
 });
-it('keeps input available during execution and sends real control commands', async () => {
+it('keeps input available during execution without rendering the run control bar', async () => {
   mount();
   const input = screen.getByRole('textbox', { name: '描述工作或补充指令' });
   expect(input).toBeEnabled();
   expect(screen.getByRole('button', { name: '终止任务' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: '暂停对话处理' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '停止对话处理' })).toBeNull();
+  expect(screen.queryByText('项目工作可从消息中的工作编号查看')).toBeNull();
   fireEvent.change(input, { target: { value: '请先整理当前进展' } });
   fireEvent.click(screen.getByRole('button', { name: '立即执行' }));
   await waitFor(() => expect(mocks.send).toHaveBeenCalledWith(1, '请先整理当前进展', [], [], expect.any(String), 'IMMEDIATE'));
-  fireEvent.click(screen.getByRole('button', { name: '暂停对话处理' }));
-  await waitFor(() => expect(mocks.control).toHaveBeenCalledWith(4, 'pause'));
-  fireEvent.click(screen.getByRole('button', { name: '停止对话处理' }));
-  await waitFor(() => expect(mocks.control).toHaveBeenCalledWith(4, 'stop'));
 });
 it('preserves a new draft until the initial message has been accepted', async () => {
   mocks.state = { loading: false };

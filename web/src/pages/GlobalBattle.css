@@ -1,0 +1,2014 @@
+/* ══════════════════════════════════════════════════════════════════════════
+ * 全域作战监控墙（重构版）
+ * 推翻旧的「融合攻击网络」缠绕大图，改为可无限扩展的监控墙：
+ * 顶栏 / 三栏主体（左·聚合指标 + 中·任务墙 + 右·情报流）/ 底栏 KPI。
+ * 中央任务墙以紧凑瓦片平铺，运行中任务另置顶为富卡片（聚焦航道）。
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+.battle-screen {
+  --b-cyan: var(--accent);
+  --b-cyan-dim: color-mix(in srgb, var(--accent) 50%, transparent);
+  --b-line: var(--border);
+  --b-line-soft: var(--border);
+  --b-text: var(--text-1);
+  --b-sub: var(--text-2);
+  --b-muted: var(--text-3);
+  --b-panel: var(--bg-surface);
+  --b-mono: var(--font-mono);
+  --b-bg: var(--bg-canvas);
+  --b-bg-deep: var(--bg-canvas);
+
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  overflow: hidden;
+  color: var(--b-text);
+  background:
+    radial-gradient(120% 90% at 50% -20%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+    radial-gradient(80% 70% at 100% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
+    linear-gradient(color-mix(in srgb, var(--accent) 3%, transparent) 1px, transparent 1px) 0 0 / 100% 34px,
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 3%, transparent) 1px, transparent 1px) 0 0 / 34px 100%,
+    var(--bg-canvas);
+  font-family: var(--font-sans);
+}
+:fullscreen .battle-screen,
+.battle-screen:fullscreen {
+  height: 100vh;
+  max-height: 100vh;
+}
+main:has(.battle-screen) {
+  overflow: hidden !important;
+  height: 100% !important;
+  max-height: 100% !important;
+}
+.battle-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(130% 120% at 50% 50%, transparent 62%, color-mix(in srgb, var(--bg-canvas) 72%, transparent) 100%);
+}
+.battle-screen :focus-visible { outline: 1px solid var(--b-cyan); outline-offset: 2px; }
+
+/* ── 顶栏 ─────────────────────────────────────────────────────────────────── */
+.battle-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 0 6px;
+}
+.battle-brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.battle-brand-mark { position: relative; width: 30px; height: 30px; flex: 0 0 auto; }
+.battle-brand-mark span {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--b-cyan-dim);
+  transform: rotate(45deg);
+  border-radius: 4px;
+}
+.battle-brand-mark span:nth-child(2) { inset: 5px; opacity: 0.55; }
+.battle-brand-mark span:nth-child(3) {
+  inset: 11px;
+  background: var(--b-cyan);
+  border: none;
+  box-shadow: 0 0 12px var(--b-cyan);
+  animation: bBrandPulse 2.8s ease-in-out infinite;
+}
+.battle-brand-text { min-width: 0; }
+.battle-brand-text span { display: block; font: 600 9px/1 var(--b-mono); letter-spacing: 3.5px; color: var(--b-muted); }
+.battle-brand-text h1 {
+  margin: 5px 0 0;
+  font: 800 20px/1 "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: 3px;
+  color: var(--b-text);
+  white-space: nowrap;
+}
+.battle-defcon {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 18px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+}
+.battle-defcon i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: bBlink 1.6s ease-in-out infinite; }
+.battle-defcon span { font: 600 10px/1 var(--b-mono); letter-spacing: 2.5px; color: var(--b-sub); }
+.battle-defcon strong { font: 800 20px/1 "Plus Jakarta Sans", sans-serif; color: var(--accent); }
+.battle-defcon small { font-size: 11px; color: var(--b-sub); letter-spacing: 0.5px; }
+
+.battle-topbar-right { justify-self: end; display: flex; align-items: center; gap: 16px; }
+.battle-clock { display: flex; align-items: baseline; gap: 8px; font-family: var(--b-mono); }
+.battle-clock span { font-size: 11px; color: var(--b-muted); }
+.battle-clock strong { font-size: 22px; font-weight: 400; color: var(--b-text); letter-spacing: 1px; }
+.battle-clock i { font-size: 9px; color: var(--b-muted); font-style: normal; }
+.battle-fs {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid var(--b-line);
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--b-sub);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.battle-fs:hover { border-color: var(--b-cyan-dim); color: var(--b-text); background: var(--accent-soft); }
+
+/* ── 主体三栏 ─────────────────────────────────────────────────────────────── */
+.battle-main {
+  display: grid;
+  grid-template-columns: 288px minmax(0, 1fr) 336px;
+  gap: 12px;
+  min-height: 0;
+}
+.battle-rail { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+/* ── 通用面板 ─────────────────────────────────────────────────────────────── */
+.battle-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--b-line);
+  border-radius: 10px;
+  background: var(--b-panel);
+  overflow: hidden;
+}
+.battle-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--b-cyan-dim), transparent);
+  opacity: 0.5;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 6px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.panel-head > div,
+.panel-head-titles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.panel-head span,
+.panel-head-en {
+  font: 700 8px/1 var(--b-mono);
+  letter-spacing: 0.8px;
+  color: var(--b-muted);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.panel-head b,
+.panel-head-zh {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--b-text);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.panel-head i,
+.panel-head-badge {
+  font: 600 8.5px/1 var(--b-mono);
+  letter-spacing: 0.8px;
+  color: var(--b-sub);
+  font-style: normal;
+  padding: 2px 6px;
+  border: 1px solid var(--b-line);
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.panel-head i.is-hot,
+.panel-head-badge.is-hot {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  animation: bBlink 1.5s steps(1) infinite;
+}
+
+/* ── 威胁矩阵 ─────────────────────────────────────────────────────────────── */
+.tm { flex: 0 0 auto; position: relative; overflow: hidden; }
+.tm::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--danger), transparent);
+  animation: scanSweep 4s ease-in-out infinite;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+@keyframes scanSweep {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.7; }
+  85% { opacity: 0.7; }
+  100% { transform: translateY(240px); opacity: 0; }
+}
+
+.tm-wave-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px 6px;
+  border-bottom: 1px solid var(--b-line-soft);
+  margin-bottom: 6px;
+}
+.tm-eq-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+}
+.tm-eq-bars span {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--danger);
+  animation: eqJump 0.9s ease-in-out infinite alternate;
+  transform-origin: bottom;
+}
+@keyframes eqJump {
+  0% { transform: scaleY(0.2); opacity: 0.4; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+.tm-live-rate {
+  font: 600 10px/1 var(--b-mono);
+  letter-spacing: 0.5px;
+  color: var(--danger);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tm-live-rate i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 6px var(--danger);
+  animation: bBlink 1s ease-in-out infinite;
+}
+
+.tm-list { display: flex; flex-direction: column; gap: 11px; padding: 4px 14px 10px; }
+.tm-row { display: grid; grid-template-columns: 20px 44px 1fr auto; align-items: center; gap: 10px; position: relative; }
+.tm-idx { font: 700 11px/1 var(--b-mono); }
+.tm-name { font-size: 13px; font-weight: 600; color: var(--b-sub); }
+.tm-track { height: 6px; border-radius: 4px; background: var(--hover); overflow: hidden; position: relative; }
+.tm-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transform-origin: left;
+  transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 0 8px currentColor;
+  position: relative;
+  overflow: hidden;
+}
+.tm-track i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: barShine 2.4s ease-in-out infinite;
+}
+@keyframes barShine {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+.tm-val { font: 400 16px/1 var(--b-mono); color: var(--b-text); min-width: 30px; text-align: right; }
+.tm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 9px 14px;
+  border-top: 1px solid var(--b-line-soft);
+}
+.tm-foot span { font-size: 11px; color: var(--b-muted); letter-spacing: 1px; }
+.tm-foot strong { font: 400 17px/1 var(--b-mono); color: var(--b-cyan); }
+
+/* ── 舰队状态 ─────────────────────────────────────────────────────────────── */
+.fs { flex: 1 1 auto; position: relative; }
+.fs-radar-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px 8px;
+  border-bottom: 1px solid var(--b-line-soft);
+  position: relative;
+}
+.fs-mini-radar {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent) 0%, color-mix(in srgb, var(--bg-canvas) 85%, transparent) 100%);
+  flex: 0 0 auto;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent), inset 0 0 8px color-mix(in srgb, var(--accent) 20%, transparent);
+  overflow: hidden;
+}
+.fs-radar-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, transparent);
+  pointer-events: none;
+}
+.fs-radar-crosshair {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fs-radar-crosshair::before,
+.fs-radar-crosshair::after {
+  content: "";
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.fs-radar-crosshair::before {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-50%);
+}
+.fs-radar-crosshair::after {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-50%);
+}
+.fs-radar-sonar-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  margin-left: -16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  animation: fsSonarPulse 2.4s cubic-bezier(0.1, 0.4, 0.6, 1) infinite;
+  pointer-events: none;
+}
+@keyframes fsSonarPulse {
+  0% { transform: scale(0.1); opacity: 0.9; }
+  60% { opacity: 0.35; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+.fs-radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 65%, color-mix(in srgb, var(--accent) 30%, transparent) 90%, var(--accent) 100%);
+  animation: radarRotate 2.6s linear infinite;
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+@keyframes radarRotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.fs-radar-blip {
+  position: absolute;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 6px var(--ok);
+  animation: fsBlipPulse 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.fs-radar-blip.b1 { top: 7px; left: 19px; animation-delay: 0.3s; }
+.fs-radar-blip.b2 { bottom: 8px; right: 8px; animation-delay: 1.2s; background: var(--b-cyan); box-shadow: 0 0 6px var(--b-cyan); }
+.fs-radar-blip.b3 { bottom: 9px; left: 8px; animation-delay: 1.9s; }
+@keyframes fsBlipPulse {
+  0%, 100% { transform: scale(0.8); opacity: 0.3; }
+  25% { transform: scale(1.4); opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+  50% { transform: scale(1); opacity: 0.7; }
+}
+
+.fs-radar-status {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fs-status-headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.fs-status-headline span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--b-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fs-wave-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.fs-wave-bars span {
+  display: block;
+  width: 2.5px;
+  height: 3px;
+  height: 11px;
+  transform-origin: bottom;
+  border-radius: 1px;
+  background: var(--b-cyan);
+  box-shadow: 0 0 4px var(--b-cyan);
+  animation: fsFreqJump 1.2s ease-in-out infinite alternate;
+}
+@keyframes fsFreqJump {
+  0% { transform: scaleY(0.28); opacity: 0.4; }
+  50% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0.55); opacity: 0.7; }
+}
+.fs-telemetry-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.fs-telemetry-sub strong {
+  font: 700 9.5px/1 var(--b-mono);
+  letter-spacing: 0.6px;
+}
+.fs-telemetry-sub em {
+  font: 600 8.5px/1 var(--b-mono);
+  color: var(--b-muted);
+  font-style: normal;
+  letter-spacing: 0.5px;
+}
+
+.fs-track {
+  margin: 8px 14px 10px;
+  padding: 1.5px;
+  background: color-mix(in srgb, var(--bg-canvas) 70%, transparent);
+  border: 1px solid var(--b-line-soft);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+.fs-track-inner {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+.fs-track-segment {
+  display: block;
+  min-width: 3px;
+  border-radius: 2px;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0 4px, transparent 4px 8px);
+  background-size: 16px 16px;
+  animation: stripeFlow 1.8s linear infinite;
+  box-shadow: 0 0 6px currentColor;
+  position: relative;
+}
+.fs-track-segment.is-running {
+  animation: stripeFlow 1.2s linear infinite, fsRunningGlow 1.6s ease-in-out infinite alternate;
+}
+@keyframes fsRunningGlow {
+  from { filter: brightness(1) drop-shadow(0 0 2px var(--b-cyan)); }
+  to { filter: brightness(1.3) drop-shadow(0 0 8px var(--b-cyan)); }
+}
+.fs-track-empty {
+  flex: 1;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--hover) 60%, transparent) 0 4px, transparent 4px 8px);
+}
+.fs-track-glint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 40px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: translateX(-60px) skewX(-20deg);
+  animation: fsConduitGlint 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+@keyframes fsConduitGlint {
+  0% { transform: translateX(-60px) skewX(-20deg); opacity: 0; }
+  20% { opacity: 1; }
+  45% { transform: translateX(300px) skewX(-20deg); opacity: 0; }
+  100% { transform: translateX(300px) skewX(-20deg); opacity: 0; }
+}
+
+.fs-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 0 14px 10px;
+}
+.fs-row {
+  display: grid;
+  grid-template-columns: 10px 58px 1fr 24px 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  border-top: 1px solid var(--b-line-soft);
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+.fs-row:first-child {
+  border-top: none;
+}
+.fs-row:hover {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.fs-row.is-engaged {
+  background: color-mix(in srgb, var(--b-cyan) 6%, transparent);
+  border-color: color-mix(in srgb, var(--b-cyan) 25%, transparent);
+}
+.fs-beacon {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.fs-beacon i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--beacon-color, var(--ok));
+  box-shadow: 0 0 6px var(--beacon-color, var(--ok));
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.fs-row.has-val .fs-beacon i {
+  animation: fsBeaconBreathe 2s ease-in-out infinite alternate;
+}
+@keyframes fsBeaconBreathe {
+  0% { transform: scale(0.9); opacity: 0.75; }
+  100% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 10px var(--beacon-color, var(--ok)); }
+}
+.fs-beacon-ripple {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1px solid var(--beacon-color, var(--b-cyan));
+  animation: fsRippleExpand 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+  pointer-events: none;
+}
+@keyframes fsRippleExpand {
+  0% { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.fs-label {
+  font-size: 12.5px;
+  color: var(--b-sub);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.fs-row.has-val .fs-label {
+  font-weight: 600;
+}
+.fs-micro-track {
+  height: 5px;
+  border-radius: 2.5px;
+  background: color-mix(in srgb, var(--bg-canvas) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--b-line-soft) 80%, transparent);
+  overflow: hidden;
+  position: relative;
+  min-width: 0;
+}
+.fs-micro-track i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+.fs-row.has-val .fs-micro-track i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0 3px, transparent 3px 6px);
+  background-size: 12px 12px;
+  animation: stripeFlow 1.6s linear infinite;
+  opacity: 0.6;
+}
+.fs-count {
+  font: 700 15px/1 var(--b-mono);
+  color: var(--b-sub);
+  text-align: right;
+  white-space: nowrap;
+}
+.fs-ratio {
+  font: 600 11px/1 var(--b-mono);
+  color: var(--b-muted);
+  font-style: normal;
+  text-align: right;
+  white-space: nowrap;
+}
+.fs-row.has-val .fs-ratio {
+  color: var(--b-sub);
+}
+
+/* ── 严重度条 ─────────────────────────────────────────────────────────────── */
+.sev-bar { display: flex; gap: 1.5px; height: 6px; border-radius: 3px; overflow: hidden; }
+.sev-bar i { display: block; min-width: 3px; border-radius: 2px; }
+.sev-bar.is-empty { background: repeating-linear-gradient(90deg, var(--hover) 0 6px, transparent 6px 12px); }
+
+/* ── 中央：聚焦航道 + 工具条 + 任务墙 ─────────────────────────────────────────── */
+.battle-center { display: flex; flex-direction: column; gap: 11px; min-height: 0; }
+
+.focus-lane { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.focus-lane-label { display: flex; align-items: center; gap: 8px; font: 600 11px/1 var(--b-mono); letter-spacing: 1.5px; color: var(--b-sub); }
+.focus-lane-track { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.focus-card {
+  /* 少量任务时等分撑满整行不留空；任务多到放不下则保底 288px 横向滚动 */
+  position: relative;
+  flex: 1 1 288px;
+  min-width: 288px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 15px;
+  border: 1px solid var(--b-line);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--b-panel);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.focus-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); border-color: var(--accent); }
+.dark .focus-card {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, transparent), rgba(12, 16, 24, 0.8));
+}
+.focus-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.focus-card-head code { font: 700 11px/1 var(--b-mono); color: var(--accent); }
+.focus-card-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: var(--b-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.focus-card-target { font: 400 11px/1.3 var(--b-mono); color: var(--b-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.focus-card-agents { display: flex; flex-wrap: wrap; gap: 5px; min-height: 20px; }
+.agent-chip {
+  font: 600 10px/1 var(--b-mono);
+  letter-spacing: 0.5px;
+  color: var(--b-cyan);
+  padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 5px;
+  background: var(--accent-soft);
+}
+.agent-chip.is-muted { color: var(--b-muted); border-color: var(--b-line); background: none; }
+.focus-card-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px; padding-top: 9px; border-top: 1px solid var(--b-line-soft); }
+.focus-card-stats div { display: flex; flex-direction: column; gap: 3px; }
+.focus-card-stats em { font-size: 10px; color: var(--b-muted); font-style: normal; }
+.focus-card-stats strong { font: 400 15px/1 var(--b-mono); color: var(--b-text); }
+
+.live-led { width: 9px; height: 9px; border-radius: 50%; background: var(--b-cyan); box-shadow: 0 0 10px var(--b-cyan); animation: bBlink 1.4s ease-in-out infinite; flex: 0 0 auto; }
+
+/* ── 作战大屏中间核心展台 (War Room Display) ──────────────────────────────── */
+.war-room-display {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: battle-center;
+}
+
+/* ── 1. 单行项目无缝横向循环滚动跑马灯 (ProjectTickerMarquee) ────────────────── */
+.project-marquee-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--b-line);
+  border-radius: 8px;
+  background: var(--b-panel);
+  box-shadow: var(--shadow-1);
+  flex: 0 0 auto;
+  overflow: hidden;
+  height: 52px;
+  min-height: 52px;
+}
+.project-marquee-strip.is-empty {
+  justify-content: center;
+  padding: 8px;
+}
+.marquee-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 9.5px/1 var(--b-mono);
+  letter-spacing: 1.2px;
+  color: var(--accent);
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  flex: 0 0 auto;
+}
+.marquee-label em {
+  font-style: normal;
+  color: var(--b-text);
+  font-weight: 700;
+}
+.marquee-pulse-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+  animation: bBlink 1.4s ease-in-out infinite;
+}
+
+/* 动态平滑无缝横向循环滚动 */
+.marquee-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeHorizontal 38s linear infinite;
+  will-change: transform;
+}
+.marquee-track:hover,
+.marquee-track:focus-within {
+  animation-play-state: paused;
+}
+@keyframes marqueeHorizontal {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.marquee-seq {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-right: 8px;
+}
+
+/* 跑马灯微卡 (高度适度增加，信息丰满分明) */
+.marquee-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 4px 10px;
+  border: 1px solid var(--b-line);
+  border-left: 3.5px solid var(--card-accent, var(--accent));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-canvas) 45%, var(--b-panel));
+  box-shadow: var(--shadow-1);
+  width: clamp(210px, 22vw, 290px);
+  height: 42px;
+  min-width: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.marquee-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+.marquee-card-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.marquee-card-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--card-accent, var(--accent));
+  flex: 0 0 auto;
+}
+.marquee-card-led.is-blinking {
+  box-shadow: 0 0 6px var(--accent);
+  animation: bBlink 1.2s ease-in-out infinite;
+}
+.marquee-card-code {
+  font: 700 9.5px/1 var(--b-mono);
+  color: var(--card-accent, var(--accent));
+  flex: 0 0 auto;
+}
+.marquee-card-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--b-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.marquee-card-status {
+  font: 700 8.5px/1 var(--b-mono);
+  padding: 1.5px 5px;
+  border-radius: 3px;
+  border: 1px solid;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.marquee-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.marquee-card-target {
+  font-size: 9.5px;
+  color: var(--b-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.marquee-card-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 8.5px;
+  color: var(--b-muted);
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.marquee-card-stats strong {
+  font-family: var(--b-mono);
+  color: var(--b-text);
+}
+
+/* ── 2. 全域攻防推演动态态势中枢 (Warfare Center Stage) ─────────────────────── */
+.warfare-center-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 6px;
+  overflow: hidden;
+}
+.warfare-mesh-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.warfare-side-column {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 响应式容器查询：中间展台随可用宽度紧凑同比微调，绝不破坏双列一屏展示 */
+@container battle-center (max-width: 680px) {
+  .mesh-title-sub {
+    display: none;
+  }
+  .tag-target-host {
+    display: none;
+  }
+  .mesh-swarm-status {
+    display: none;
+  }
+  .radar-head span.radar-live-tag {
+    display: none;
+  }
+}
+@container battle-center (max-width: 480px) {
+  .mesh-stage-badge span:last-child {
+    max-width: 70px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ── 攻防推演纵深突破动态沙盘 (DynamicAttackMesh) ──────────────────────────── */
+.dynamic-attack-mesh {
+  --mesh-grid-dot: rgba(18, 22, 33, 0.08);
+  --mesh-ring-stroke: rgba(18, 22, 33, 0.12);
+  --mesh-core-bg: #f8fafc;
+  --mesh-edge-base: rgba(77, 92, 245, 0.18);
+  --mesh-node-bg: #ffffff;
+  --mesh-hud-bg: rgba(255, 255, 255, 0.9);
+
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--b-line);
+  border-radius: 8px;
+  background: var(--b-panel);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  position: relative;
+}
+
+:root.dark .dynamic-attack-mesh {
+  --mesh-grid-dot: rgba(69, 232, 246, 0.1);
+  --mesh-ring-stroke: rgba(69, 232, 246, 0.16);
+  --mesh-core-bg: #0b0f19;
+  --mesh-edge-base: rgba(69, 232, 246, 0.16);
+  --mesh-node-bg: #111827;
+  --mesh-hud-bg: rgba(15, 18, 24, 0.88);
+}
+
+.mesh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--b-line);
+  background: color-mix(in srgb, var(--bg-canvas) 40%, var(--b-panel));
+  min-width: 0;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+.mesh-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+.mesh-title-display {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--b-text);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.mesh-sub-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.mesh-current-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: 9.5px;
+  min-width: 0;
+  max-width: 65%;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.mesh-current-tag code {
+  flex-shrink: 0;
+  font-size: 9px;
+}
+.mesh-current-tag .tag-task-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-size: 9px;
+}
+.mesh-current-tag .tag-target-host {
+  flex-shrink: 0;
+  font-size: 8.5px;
+  color: var(--b-muted);
+}
+.live-ping-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 5px var(--accent);
+  animation: bBlink 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.mesh-stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font: 700 8px/1 var(--b-mono);
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.stage-code-short {
+  font-family: var(--b-mono);
+  font-weight: 700;
+  font-size: 8px;
+}
+.stage-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  animation: bBlink 1.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.mesh-canvas-container {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image: radial-gradient(var(--mesh-grid-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+  overflow: hidden;
+}
+.mesh-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+/* 战术底网与刻度 */
+.mesh-axis-label {
+  font-family: var(--b-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  fill: var(--b-muted);
+}
+.mesh-ring-tag {
+  font-family: var(--b-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  fill: var(--b-muted);
+  opacity: 0.85;
+}
+.mesh-core-label {
+  font-size: 8px;
+  font-weight: 700;
+  fill: var(--b-text);
+  letter-spacing: 0.5px;
+}
+.mesh-node-text {
+  font-size: 8.5px;
+  font-weight: 700;
+  fill: var(--b-text);
+}
+.text-ink-primary {
+  color: var(--b-text);
+}
+
+/* 360° 声呐战术雷达扫掠射线 */
+.mesh-radar-sweep-fan {
+  transform-origin: 0 0;
+  animation: radarSweep 4.8s linear infinite;
+}
+@keyframes radarSweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* 中心同心涟漪波 */
+.hub-ripple-wave {
+  transform-origin: 0 0;
+  animation: hubRipple 3.6s cubic-bezier(0.1, 0.8, 0.3, 1) infinite;
+}
+.hub-ripple-wave.r-w2 {
+  animation-delay: 1.8s;
+}
+@keyframes hubRipple {
+  0% { transform: scale(1); opacity: 0.85; }
+  100% { transform: scale(11); opacity: 0; }
+}
+
+/* 高危节点声呐震荡波 */
+.node-sonar-pulse {
+  transform-origin: center;
+  animation: sonarPulse 2.4s ease-out infinite;
+}
+@keyframes sonarPulse {
+  0% { transform: scale(0.85); opacity: 0.9; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+/* 节点呼吸光环 */
+.node-pulse-circle {
+  transform-origin: center;
+  animation: nodePulse 2.8s ease-in-out infinite;
+}
+@keyframes nodePulse {
+  0%, 100% { transform: scale(1); opacity: 0.22; }
+  50% { transform: scale(1.35); opacity: 0.5; }
+}
+
+/* 突防激光流动束 */
+.flowing-laser-beam {
+  animation: laserFlow 1.6s linear infinite;
+}
+@keyframes laserFlow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -44; }
+}
+
+/* 驻守探针旋转瞄准环 */
+.worker-radar-beacon .beacon-spinner {
+  transform-origin: center;
+  animation: beaconSpin 3s linear infinite;
+}
+@keyframes beaconSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.mesh-empty-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 30px;
+}
+.mesh-radar-sweep-center {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 1px solid var(--mesh-ring-stroke);
+}
+.sweep-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed var(--mesh-ring-stroke);
+}
+.sweep-ring.r1 { transform: scale(0.65); }
+.sweep-ring.r2 { transform: scale(0.35); }
+.sweep-arm {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 50px;
+  height: 2px;
+  transform-origin: 0 0;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  animation: radarSweep 2.4s linear infinite;
+}
+.mesh-empty-text {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mesh-empty-text strong {
+  font: 700 13px/1 var(--b-mono);
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+.mesh-empty-text span {
+  font-size: 11px;
+  color: var(--b-muted);
+}
+.mesh-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-top: 1px solid var(--b-line-soft);
+  background: color-mix(in srgb, var(--bg-canvas) 30%, var(--b-panel));
+  font-size: 9.5px;
+  min-width: 0;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+.mesh-footer-intent {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.intent-tag {
+  font: 700 7.5px/1 var(--b-mono);
+  letter-spacing: 0.5px;
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.intent-text {
+  color: var(--b-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 9px;
+}
+.mesh-footer-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--b-muted);
+  white-space: nowrap;
+  font-size: 8.5px;
+}
+.mesh-footer-metrics strong {
+  font-family: var(--b-mono);
+  color: var(--b-text);
+}
+
+/* ── 六维攻防战术能力动态雷达 (TacticalWarfareRadar) ───────────────────────── */
+.tactical-warfare-radar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px 8px;
+  gap: 2px;
+  border: 1px solid var(--b-line);
+  border-radius: 8px;
+  background: var(--b-panel);
+  box-shadow: var(--shadow-1);
+}
+.radar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  flex: 0 0 auto;
+  height: 18px;
+}
+.radar-head b {
+  font-family: var(--b-mono);
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: var(--b-text);
+  white-space: nowrap;
+}
+.radar-live-tag {
+  font: 700 8px/1 var(--b-mono);
+  color: var(--accent);
+  letter-spacing: 0.5px;
+}
+.radar-canvas-box {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+.radar-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+.radar-sweep-beam-group .radar-sweep-hand {
+  transform-origin: 130px 104px;
+  animation: radarSweep 3.2s linear infinite;
+}
+@keyframes radarSweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.radar-filled-polygon {
+  filter: drop-shadow(0 0 6px rgba(69, 232, 246, 0.45));
+}
+.radar-vertex-dot {
+  animation: bBlink 1.8s ease-in-out infinite alternate;
+}
+.radar-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px 4px;
+  padding-top: 2px;
+  border-top: 1px solid var(--b-line-soft);
+  flex: 0 0 auto;
+}
+.radar-metric-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 8.5px;
+}
+.radar-metric-cell span {
+  color: var(--b-muted);
+}
+.radar-metric-cell strong {
+  font-size: 9px;
+}
+
+/* ── 智能体蜂群协同与突破流水 (SwarmIntelligenceDynamics) ───────────────────── */
+.swarm-dynamics-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px 8px;
+  gap: 3px;
+  border: 1px solid var(--b-line);
+  border-radius: 8px;
+  background: var(--b-panel);
+  box-shadow: var(--shadow-1);
+}
+.swarm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  flex: 0 0 auto;
+  height: 18px;
+}
+.swarm-head b {
+  font-family: var(--b-mono);
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: var(--b-text);
+  white-space: nowrap;
+}
+.swarm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.swarm-cell {
+  padding: 4px 7px;
+  border: 1px solid var(--b-line);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-canvas) 45%, var(--b-panel));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.swarm-cell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--swarm-tone, var(--accent));
+  opacity: 0.6;
+}
+.swarm-cell.is-active {
+  border-color: color-mix(in srgb, var(--swarm-tone, var(--accent)) 45%, var(--b-line));
+  background: color-mix(in srgb, var(--swarm-tone, var(--accent)) 7%, var(--b-panel));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--swarm-tone, var(--accent)) 10%, transparent);
+}
+.swarm-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.swarm-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--b-text);
+  white-space: nowrap;
+}
+.swarm-head-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 5px currentColor;
+}
+.swarm-cell-badge {
+  font: 700 7.5px/1 var(--b-mono);
+  letter-spacing: 0.5px;
+  padding: 1px 3.5px;
+  border-radius: 2.5px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  white-space: nowrap;
+}
+
+/* 核心视觉区：战术大数字与跳频声纳波形 */
+.swarm-cell-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1px 0;
+  min-height: 0;
+}
+.swarm-cell-num {
+  font: 700 19px/1 var(--b-mono);
+  letter-spacing: -0.5px;
+  text-shadow: 0 0 8px color-mix(in srgb, currentColor 30%, transparent);
+}
+.swarm-eq-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+  padding-bottom: 1px;
+}
+.swarm-eq-bars span {
+  height: 13px;
+  width: 2px;
+  transform-origin: bottom;
+  border-radius: 1px;
+  box-shadow: 0 0 4px currentColor;
+  animation: eqBounce ease-in-out infinite alternate;
+}
+@keyframes eqBounce {
+  0% { transform: scaleY(0.2); opacity: 0.35; }
+  50% { opacity: 0.75; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+/* 底部代号与职能微标 */
+.swarm-cell-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.swarm-code-pill {
+  font: 700 8px/1 var(--b-mono);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.swarm-desc-text {
+  font-size: 8px;
+  color: var(--b-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  text-align: right;
+}
+.breakthrough-box {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  min-height: 22px;
+  flex: 0 0 auto;
+  border-top: 1px solid var(--b-line-soft);
+  overflow: hidden;
+}
+.breakthrough-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8.5px;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.breakthrough-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 700 8px/1 var(--font-sans);
+  color: var(--danger);
+  flex-shrink: 0;
+}
+.breakthrough-badge {
+  font: 700 7.5px/1 var(--b-mono);
+  color: #fff;
+  padding: 1px 3px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+  line-height: 1.2;
+}
+.breakthrough-op {
+  font: 700 8.5px/1 var(--b-mono);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.breakthrough-text {
+  color: var(--b-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-size: 8.5px;
+  line-height: 1.3;
+}
+.breakthrough-empty {
+  font-size: 8.5px;
+  color: var(--b-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 右栏：情报流 ─────────────────────────────────────────────────────────── */
+.intel { flex: 1 1 auto; }
+/* 演示大屏：无滚动条、内容自动向上滚动。柔和微遮罩，避免遮挡上下文字 */
+.intel-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px 10px 4px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 14px), transparent 100%);
+}
+.intel-scroll { display: flex; flex-direction: column; will-change: transform; }
+.intel-scroll.is-animated { animation: marqueeScroll linear infinite; }
+.intel-scroll.is-animated:hover,
+.intel-scroll.is-animated:focus-within { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track,
+  .intel-scroll.is-animated,
+  .tm::after,
+  .fs-radar-sweep,
+  .mesh-radar-sweep-fan {
+    animation: none !important;
+  }
+}
+.intel-seq { display: flex; flex-direction: column; }
+.intel-seq article { display: flex; gap: 8px; padding: 7px 0; border-top: 1px solid var(--b-line-soft); }
+
+/* 自动滚动跑马灯：按内容实测高度平移一份（含接缝间距），无缝循环 */
+@keyframes marqueeScroll { to { transform: translateY(var(--marquee-shift, 0)); } }
+.intel-rail { width: 3px; border-radius: 2px; flex: 0 0 auto; box-shadow: 0 0 6px currentColor; }
+.intel-body { min-width: 0; flex: 1; }
+.intel-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+.intel-meta span { font: 600 9px/1 var(--b-mono); letter-spacing: 0.8px; color: var(--b-cyan); white-space: nowrap; }
+.intel-meta time { font: 400 9px/1 var(--b-mono); color: var(--b-muted); white-space: nowrap; }
+.intel-body p {
+  margin: 0 0 3px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--b-sub);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.intel-body small {
+  font: 400 9px/1.2 var(--b-mono);
+  color: var(--b-muted);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ── 底栏：战术遥测监控基座 (Telemetry Command Dock，自适应流式排布，物理杜绝文字重叠) ── */
+.battle-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  height: 42px;
+  min-height: 42px;
+  max-height: 42px;
+  border: 1px solid var(--b-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-surface) 92%, var(--accent) 3%);
+  box-shadow: var(--shadow-1);
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.battle-footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--b-cyan-dim), transparent);
+  opacity: 0.7;
+}
+.battle-footer-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.battle-footer-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+  animation: bBlink 2.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.battle-footer-status span {
+  font: 700 10.5px/1 var(--b-mono);
+  letter-spacing: 1px;
+  color: var(--b-text);
+  white-space: nowrap;
+}
+.battle-footer-status small {
+  font: 700 8px/1 var(--b-mono);
+  color: var(--b-muted);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bg-canvas) 60%, transparent);
+  border: 1px solid var(--b-line-soft);
+  flex-shrink: 0;
+}
+
+/* 6 等分战术指标格栅 (自适应弹性居中，杜绝任何物理重叠) */
+.battle-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center;
+  height: 100%;
+  gap: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 860px;
+}
+.battle-kpi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-right: 1px solid color-mix(in srgb, var(--b-line-soft) 70%, transparent);
+  height: 26px;
+  min-width: 0;
+}
+.battle-kpi:last-child {
+  border-right: none;
+}
+.battle-kpi-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.battle-kpi-code {
+  font: 700 8px/1 var(--b-mono);
+  letter-spacing: 0.8px;
+  color: var(--b-muted);
+  text-transform: uppercase;
+}
+.battle-kpi-label {
+  font-size: 9.5px;
+  color: var(--b-sub);
+  white-space: nowrap;
+}
+.battle-kpi-val {
+  font: 700 17px/1 var(--b-mono);
+  color: var(--b-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.battle-kpi-val.is-large-val {
+  font-size: 14.5px;
+}
+
+/* 右侧同步心跳 */
+.battle-footer-sync {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.battle-footer-sync span {
+  font: 700 8px/1 var(--b-mono);
+  letter-spacing: 0.8px;
+  color: var(--b-muted);
+  white-space: nowrap;
+}
+.battle-footer-sync > i {
+  display: block;
+  width: 72px;
+  height: 3px;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  overflow: hidden;
+  position: relative;
+}
+.battle-footer-sync > i b {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--b-cyan);
+  box-shadow: 0 0 6px var(--b-cyan);
+  animation: bSync 2.8s linear infinite;
+}
+.battle-footer-sync strong {
+  font: 700 13px/1 var(--b-mono);
+  color: var(--b-cyan);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+/* ── 空态 ─────────────────────────────────────────────────────────────────── */
+.battle-empty-wall {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border: 1px dashed var(--b-line);
+  border-radius: 10px;
+}
+.battle-empty-wall.compact { gap: 6px; }
+.battle-empty-wall strong { font: 600 13px/1 var(--b-mono); letter-spacing: 2px; color: var(--b-sub); }
+.battle-empty-wall span { font-size: 12px; color: var(--b-muted); }
+.battle-empty-radar { position: relative; width: 72px; height: 72px; }
+.battle-empty-radar i { position: absolute; inset: 0; border: 1px solid var(--b-cyan-dim); border-radius: 50%; opacity: 0; animation: bRadar 2.6s ease-out infinite; }
+.battle-empty-radar i:nth-child(2) { animation-delay: 0.85s; }
+.battle-empty-radar i:nth-child(3) { animation-delay: 1.7s; }
+.battle-empty-line { padding: 24px 0; text-align: center; font-size: 12px; color: var(--b-muted); }
+
+/* ── 动画 ─────────────────────────────────────────────────────────────────── */
+@keyframes bBrandPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+@keyframes bBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes bTilePulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 0.2; } }
+@keyframes bRadar { 0% { transform: scale(0.35); opacity: 0.7; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes bSync { from { transform: translateX(-100%); } to { transform: translateX(390%); } }
+
+/* 滚动条（仅作战大屏内） */
+.battle-screen ::-webkit-scrollbar { width: 6px; height: 6px; }
+.battle-screen ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 24%, transparent); border-radius: 3px; }
+.battle-screen ::-webkit-scrollbar-track { background: transparent; }
+
+/* ── 自适应 ───────────────────────────────────────────────────────────────── */
+.battle-screen { min-width: 0; width: 100%; max-width: 100%; overflow-x: hidden; }
+
+@media (max-width: 1360px) {
+  .battle-screen { padding: 6px 10px; gap: 6px; }
+  .battle-main { grid-template-columns: 180px minmax(0, 1fr) 210px; gap: 6px; }
+  .battle-clock strong { font-size: 18px; }
+  .fleet-search input { width: 110px; }
+  .warfare-center-stage { gap: 6px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .warfare-side-column { gap: 6px; }
+
+  /* 标题与微章同比紧凑缩减 */
+  .panel-head { padding: 6px 10px 5px; }
+  .panel-head-en, .panel-head span { font-size: 7.5px; letter-spacing: 0.6px; }
+  .panel-head-zh, .panel-head b { font-size: 12px; }
+  .panel-head-badge, .panel-head i { font-size: 8px; padding: 1.5px 5px; }
+
+  /* 左栏威胁矩阵同比缩减 */
+  .tm-wave-container { padding: 3px 10px 4px; }
+  .tm-live-rate { font-size: 8.5px; }
+  .tm-list { gap: 5px; padding: 5px 10px 6px; }
+  .tm-name { font-size: 11px; }
+  .tm-foot { padding: 5px 10px; }
+  .tm-foot span { font-size: 9.5px; }
+  .tm-foot strong { font-size: 13px; }
+
+  /* 左栏舰队状态同比缩减 */
+  .fs-radar-box { padding: 4px 10px 5px; gap: 8px; }
+  .fs-mini-radar { width: 26px; height: 26px; }
+  .fs-radar-ring { width: 13px; height: 13px; }
+  .fs-radar-sonar-pulse { width: 26px; height: 26px; margin-top: -13px; margin-left: -13px; }
+  .fs-status-headline span { font-size: 10px; }
+  .fs-telemetry-sub strong { font-size: 8.5px; }
+  .fs-telemetry-sub em { font-size: 7.5px; }
+  .fs-track { margin: 6px 10px 8px; }
+  .fs-track-inner { height: 6px; }
+  .fs-list { padding: 0 10px 8px; }
+  .fs-row { grid-template-columns: 8px 50px 1fr 20px 28px; gap: 6px; padding: 4px 4px; }
+  .fs-label { font-size: 11px; }
+  .fs-micro-track { height: 4px; }
+  .fs-count { font-size: 13.5px; }
+  .fs-ratio { font-size: 10px; }
+
+  /* 右栏情报流同比缩减 */
+  .intel-viewport { padding: 2px 10px 4px; }
+  .intel-seq article { padding: 6px 0; gap: 7px; }
+  .intel-body p { font-size: 10.5px; }
+  .intel-body small { font-size: 8.5px; }
+
+  /* 跑马灯适度微缩但保持充盈高度 */
+  .project-marquee-strip { height: 50px; min-height: 50px; }
+  .marquee-card { height: 40px; padding: 3.5px 8px; }
+
+  /* 底栏微缩微调 */
+  .battle-footer { padding: 0 12px; height: 40px; min-height: 40px; gap: 10px; }
+  .battle-kpi { padding: 0 6px; gap: 6px; }
+  .battle-kpi-val { font-size: 15.5px; }
+  .battle-footer-sync > i { width: 56px; }
+}
+@media (max-width: 1140px) {
+  .battle-screen { padding: 5px 8px; gap: 5px; }
+  /* 小屏模式：左右两侧卡片适当变窄，为中间核心作战指挥展台释放黄金空间 */
+  .battle-main { grid-template-columns: 165px minmax(0, 1fr) 195px; gap: 5px; }
+  .battle-footer {
+    padding: 0 10px;
+    height: 38px;
+    min-height: 38px;
+    gap: 8px;
+  }
+  .battle-footer-status small { display: none; }
+  .battle-brand-text h1 { font-size: 15px; letter-spacing: 1.2px; }
+  .battle-brand-text span { letter-spacing: 1.5px; }
+  .battle-defcon { padding: 3px 10px; gap: 5px; }
+  .battle-defcon small { display: none; }
+  .battle-defcon strong { font-size: 16px; }
+  .battle-kpi { padding: 0 3px; gap: 3.5px; }
+  .battle-kpi-code { font-size: 7.5px; }
+  .battle-kpi-label { font-size: 8.5px; }
+  .battle-kpi-val { font-size: 14px; }
+  .battle-kpi-val.is-large-val { font-size: 11.5px; }
+  .battle-footer-sync > i { width: 44px; }
+
+  /* 跑马灯微缩适配 */
+  .project-marquee-strip { height: 46px; min-height: 46px; padding: 3px 6px; }
+  .marquee-card { height: 36px; padding: 3px 8px; width: clamp(180px, 20vw, 240px); }
+  .marquee-card-name { font-size: 10.5px; }
+
+  /* 卡片头部进一步微缩 */
+  .panel-head { padding: 5px 8px 4px; }
+  .panel-head-en, .panel-head span { font-size: 7px; letter-spacing: 0.5px; }
+  .panel-head-zh, .panel-head b { font-size: 11px; }
+  .panel-head-badge, .panel-head i { font-size: 7.5px; padding: 1px 4px; }
+
+  /* 左栏威胁矩阵小屏中英文字全量同比缩小 */
+  .tm-wave-container { padding: 2px 8px 3px; }
+  .tm-eq-bars { height: 10px; gap: 2px; }
+  .tm-eq-bars span { width: 2px; }
+  .tm-live-rate { font-size: 8px; letter-spacing: 0.2px; }
+  .tm-list { gap: 4px; padding: 4px 8px 5px; }
+  .tm-row { grid-template-columns: 14px 24px 1fr auto; gap: 3px; }
+  .tm-idx { font-size: 8px; }
+  .tm-name { font-size: 10px; }
+  .tm-track { height: 3.5px; border-radius: 2px; }
+  .tm-val { font-size: 11.5px; min-width: 12px; }
+  .tm-foot { padding: 4px 8px; }
+  .tm-foot span { font-size: 8.5px; }
+  .tm-foot strong { font-size: 12px; }
+
+  /* 左栏舰队状态小屏中英文字全量同比缩小 */
+  .fs-radar-box { padding: 3px 8px 4px; gap: 6px; }
+  .fs-mini-radar { width: 22px; height: 22px; }
+  .fs-radar-ring { width: 11px; height: 11px; }
+  .fs-radar-sonar-pulse { width: 22px; height: 22px; margin-top: -11px; margin-left: -11px; }
+  .fs-status-headline span { font-size: 9px; }
+  .fs-wave-bars { height: 9px; gap: 1.5px; }
+  .fs-wave-bars span { width: 2px; }
+  .fs-telemetry-sub strong { font-size: 7.5px; }
+  .fs-telemetry-sub em { font-size: 7px; }
+  .fs-track { margin: 4px 8px 6px; padding: 1px; }
+  .fs-track-inner { height: 5px; }
+  .fs-list { padding: 0 8px 5px; }
+  .fs-row { grid-template-columns: 7px 44px 1fr 18px 24px; gap: 4px; padding: 3px 2px; }
+  .fs-label { font-size: 9.5px; }
+  .fs-micro-track { height: 3.5px; }
+  .fs-count { font-size: 12px; }
+  .fs-ratio { font-size: 8.5px; }
+
+  /* 右栏实时情报流小屏中英文字全量同比缩小 */
+  .intel-viewport { padding: 2px 8px 4px; }
+  .intel-seq article { padding: 5px 0; gap: 5px; }
+  .intel-rail { width: 2.5px; }
+  .intel-meta span { font-size: 7.5px; letter-spacing: 0.5px; }
+  .intel-meta time { font-size: 7.5px; }
+  .intel-body p { font-size: 10px; line-height: 1.35; margin-bottom: 2px; }
+  .intel-body small { font-size: 7.5px; }
+}
+@media (max-width: 860px) {
+  .battle-main { grid-template-columns: 160px minmax(0, 1fr); gap: 6px; }
+  .battle-rail.right { display: none; }
+  .battle-footer-sync { display: none; }
+  .battle-fs span { display: none; }
+}
+@media (max-width: 768px) {
+  main:has(.battle-screen) {
+    overflow-y: auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  .battle-screen { height: auto; min-height: 100vh; overflow-y: visible; }
+  .battle-main { display: flex; flex-direction: column; gap: 8px; height: auto; }
+  .battle-rail { order: 2; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+  .battle-rail.right { display: flex; order: 3; }
+  .battle-center { order: 1; width: 100%; min-width: 0; height: auto; }
+  .war-room-display { height: auto; overflow: visible; }
+  .warfare-center-stage { grid-template-columns: 1fr; height: auto; gap: 8px; }
+  .warfare-mesh-container { min-height: 260px; }
+  .warfare-side-column { grid-template-columns: 1fr; height: auto; gap: 8px; }
+  .battle-topbar { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .battle-defcon { order: 3; width: 100%; justify-content: center; }
+  .battle-topbar-right { order: 2; margin-left: auto; }
+  .battle-clock { display: none; }
+  .battle-footer { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; height: auto; min-height: 0; max-height: none; }
+  .battle-footer-status { display: none; }
+  .battle-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); width: 100%; gap: 4px; }
+  .battle-split-view { grid-template-columns: 1fr; }
+  .frontier-command-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-screen *,
+  .battle-screen *::before,
+  .battle-screen *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  /* 不再自动滚动时，情报流与任务墙退回可手动滚动，避免内容被裁掉看不到 */
+  .intel-viewport, .fleet-viewport { overflow-y: auto; scrollbar-width: thin; -webkit-mask-image: none; mask-image: none; }
+}

@@ -1,0 +1,89 @@
+/* Inventory tables share the available page width, including long project/run names. */
+.inventory-table-container {
+  min-width: 0;
+  width: 100%;
+  container-type: inline-size;
+}
+
+.inventory-table {
+  width: 100%;
+  min-width: 44rem;
+  table-layout: fixed;
+}
+
+/* Keep control widths independent of the viewport; text receives the remainder. */
+.inventory-table-credentials {
+  --inventory-status-width: 7.5rem;
+  --inventory-actions-width: 7.75rem;
+  --inventory-fixed-width: calc(var(--inventory-status-width) + var(--inventory-actions-width));
+}
+
+.inventory-table-assets {
+  --inventory-status-width: 8rem;
+  --inventory-actions-width: 5.75rem;
+  --inventory-services-width: 6rem;
+  --inventory-findings-width: 3.5rem;
+  --inventory-time-width: 9.5rem;
+  --inventory-fixed-width: calc(var(--inventory-status-width) + var(--inventory-actions-width) + var(--inventory-services-width) + var(--inventory-findings-width) + var(--inventory-time-width));
+  min-width: 60rem;
+}
+
+.inventory-col-services { width: var(--inventory-services-width); }
+.inventory-col-findings { width: var(--inventory-findings-width); }
+.inventory-col-time { width: var(--inventory-time-width); }
+
+.inventory-table-assets > tbody > tr > td.inventory-time {
+  white-space: nowrap;
+}
+
+.inventory-table-assets .inventory-asset-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.inventory-table-assets .inventory-provenance a {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.inventory-col-status {
+  width: var(--inventory-status-width);
+}
+
+.inventory-col-actions {
+  width: var(--inventory-actions-width);
+}
+
+.inventory-table > :is(thead, tbody) > tr > :is(th, td) {
+  min-width: 0;
+  padding-inline: clamp(0.25rem, 1cqw, 0.875rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.inventory-table .inventory-status {
+  max-width: 100%;
+}
+
+.inventory-table .inventory-status > span:first-child {
+  flex-shrink: 0;
+}
+
+.inventory-table .inventory-status > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inventory-table .inventory-actions {
+  width: max-content;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.inventory-table .inventory-actions > button {
+  flex: 0 0 1.75rem;
+  width: 1.75rem;
+  height: 1.75rem;
+}

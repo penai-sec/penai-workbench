@@ -1,0 +1,20 @@
+{
+  "name": "penai-workbench",
+  "private": true,
+  "version": "1.0.0",
+  "description": "PenAI Standalone Workbench (BFF Gateway + Web SPA)",
+  "license": "AGPL-3.0-only",
+  "workspaces": [
+    "gateway",
+    "web"
+  ],
+  "scripts": {
+    "dev:gateway": "npm --workspace gateway run dev",
+    "dev:web": "npm --workspace web run dev",
+    "build:web": "npm --workspace web run build",
+    "build:gateway": "npm --workspace gateway run build",
+    "build": "npm run build:web && npm run build:gateway",
+    "test": "npm --workspace gateway test && npm --workspace web test",
+    "start": "npm --workspace gateway start"
+  }
+}

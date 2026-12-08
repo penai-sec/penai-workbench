@@ -1,0 +1,5 @@
+.evidence-address { min-width: 0; max-width: 100%; }
+.evidence-address-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.evidence-address-line > code { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.evidence-address-line > button { flex-shrink: 0; border: 0; padding: 3px 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer; }
+.evidence-address-original { max-height: 200px; overflow: auto; margin: 8px 0 0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-canvas); border: 1px solid var(--border); font: 12px/1.7 ui-monospace, monospace; }

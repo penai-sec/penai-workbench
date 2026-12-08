@@ -1,0 +1,138 @@
+/*
+ * 设计令牌 —— 全站唯一颜色真相源(与已确认的设计 demo 一致)。
+ * :root 为浅色,:root.dark 覆盖为深色;组件只消费这些变量,禁止硬编码色值。
+ */
+:root {
+  color-scheme: light;
+
+  /* 表面层级:画布 < 表面(侧栏/卡片) < 悬浮(弹层) */
+  --bg-canvas: #f4f5f7;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-overlay: #ffffff;
+  --bg-log: #f5f6f8;
+  --hover: rgba(18, 22, 33, 0.045);
+
+  /* 描边:hairline 一律 1px */
+  --border: rgba(18, 22, 33, 0.1);
+  --border-strong: rgba(18, 22, 33, 0.2);
+
+  /* 文本三级 */
+  --text-1: #161920;
+  --text-2: #3f4654;
+  --text-3: #78808f;
+
+  /* 强调色(唯一,仅用于交互态/焦点/链接/运行态) */
+  --accent: #4d5cf5;
+  --accent-hover: #3f4ee6;
+  --accent-soft: rgba(77, 92, 245, 0.11);
+  --on-accent: #ffffff;
+
+  /* 语义状态色 */
+  --ok: #1f7a4d;
+  --warn: #93700a;
+  --danger: #d3383f;
+  --idle: #7c8494;
+
+  /* 漏洞严重度五色 */
+  --sev-critical: #d3383f;
+  --sev-high: #d05c12;
+  --sev-medium: #93700a;
+  --sev-low: #1f7a4d;
+  --sev-info: #2563eb;
+
+  /* 阴影:只给卡片与浮层 */
+  --shadow-1: 0 1px 2px rgba(15, 20, 32, 0.06);
+  --shadow-2: 0 16px 40px rgba(15, 20, 32, 0.13);
+
+  /* 全站语义 z-index 阶梯（禁止业务代码写死任意高位 z-index） */
+  --z-sticky: 20;
+  --z-launcher: 40;
+  --z-workspace-modal: 48;
+  --z-fullscreen: 50;
+  --z-drawer: 60;
+  --z-modal: 70;
+  --z-popover: 80;
+  --z-confirm: 90;
+  --z-tooltip: 100;
+  --z-toast: 110;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --bg-canvas: #0a0c11;
+  --bg-surface: #0f1218;
+  --bg-elevated: #151a22;
+  --bg-overlay: #1b212c;
+  --bg-log: #0b0e14;
+  --hover: rgba(255, 255, 255, 0.05);
+
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.15);
+
+  --text-1: #f0f2f6;
+  --text-2: #b8c0cc;
+  --text-3: #8791a1;
+
+  --accent: #7d88ff;
+  --accent-hover: #939cff;
+  --accent-soft: rgba(125, 136, 255, 0.16);
+  --on-accent: #ffffff;
+
+  --ok: #4cc38a;
+  --warn: #f0c64b;
+  --danger: #ff6369;
+  --idle: #8a93a5;
+
+  --sev-critical: #ff6369;
+  --sev-high: #ff8d4d;
+  --sev-medium: #f0c64b;
+  --sev-low: #4cc38a;
+  --sev-info: #60a5fa;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* ============ 强调色主题(切换由 html[data-accent] 驱动) ============ */
+/* indigo(默认)即上方令牌,无需覆写 */
+
+:root[data-accent="cyan"] {
+  --accent: #0c7f97;
+  --accent-hover: #0a6d82;
+  --accent-soft: rgba(12, 127, 151, 0.1);
+  --on-accent: #ffffff;
+}
+:root.dark[data-accent="cyan"] {
+  --accent: #3cc3d8;
+  --accent-hover: #62d1e3;
+  --accent-soft: rgba(60, 195, 216, 0.15);
+  --on-accent: #06262c;
+}
+
+:root[data-accent="violet"] {
+  --accent: #7c4dee;
+  --accent-hover: #6b3cd9;
+  --accent-soft: rgba(124, 77, 238, 0.1);
+  --on-accent: #ffffff;
+}
+:root.dark[data-accent="violet"] {
+  --accent: #a78bfa;
+  --accent-hover: #bda6fb;
+  --accent-soft: rgba(167, 139, 250, 0.16);
+  --on-accent: #221540;
+}
+
+:root[data-accent="mono"] {
+  --accent: #181b22;
+  --accent-hover: #000000;
+  --accent-soft: rgba(18, 22, 33, 0.08);
+  --on-accent: #ffffff;
+}
+:root.dark[data-accent="mono"] {
+  --accent: #e9ebf1;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(255, 255, 255, 0.09);
+  --on-accent: #0a0c11;
+}

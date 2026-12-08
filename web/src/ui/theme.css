@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* 暗色变体走 class 策略(html.dark,由 ThemeProvider 控制) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 字体/圆角/缓动与主题无关,静态定义;中文走系统栈,内网零外链 */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --ease-clean: cubic-bezier(0.2, 0, 0, 1);
+  --font-heading: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+  --animate-fadeInUp: penai-fade-in-up 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 颜色引用运行时令牌,随 html.dark 切换 */
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-overlay: var(--bg-overlay);
+  --color-log: var(--bg-log);
+  --color-hover: var(--hover);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-1);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-idle: var(--idle);
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-high: var(--sev-high);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-low: var(--sev-low);
+  --color-sev-info: var(--sev-info);
+  --shadow-card: var(--shadow-1);
+  --shadow-pop: var(--shadow-2);
+}
+
+/* 浮层进出场(Radix data-state 驱动) */
+@keyframes penai-fade-in {
+  from { opacity: 0; }
+}
+@keyframes penai-fade-in-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes penai-zoom-in {
+  from { opacity: 0; transform: translate(-50%, -48.5%) scale(0.97); }
+}
+@keyframes penai-slide-right {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes penai-slide-left {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+
+@layer base {
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

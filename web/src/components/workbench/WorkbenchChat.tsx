@@ -3,6 +3,7 @@ import {
   ArchiveRestore,
   ArrowDown,
   Files,
+  Trash2,
   Zap,
 } from "lucide-react";
 import { Spinner, toast, useConfirm } from "../../ui";
@@ -11,6 +12,7 @@ import { apiErrorMessage } from "../../api/errors";
 import {
   cancelQueuedMessage,
   controlWork,
+  deleteConversation,
   executeQueuedMessage,
   newConversation,
   sendWorkMessage,
@@ -23,6 +25,7 @@ import {
 } from "../../api/workbench";
 import {
   refreshConversation,
+  removeConversationStore,
   useWorkbenchConversation,
 } from "../../context/WorkbenchStore";
 import {
@@ -66,6 +69,7 @@ interface Props {
   initialGoal?: string;
   context?: ContextRef[];
   onConversation: (id: number) => void;
+  onDeleted?: (id: number) => void;
   onOpenRequest?: (requestId: number) => void;
 }
 export default function WorkbenchChat({
@@ -78,6 +82,7 @@ export default function WorkbenchChat({
   initialResultRef,
   context = [],
   onConversation,
+  onDeleted,
   onOpenRequest,
 }: Props) {
   const ownKey = useId();
@@ -118,6 +123,8 @@ export default function WorkbenchChat({
   const [postingMode, setPostingMode] = useState<MessageExecutionMode>();
   const [queuedBusyId, setQueuedBusyId] = useState<number | null>(null);
   const [kickstartOpen, setKickstartOpen] = useState(false);
+  const [deletingArchived, setDeletingArchived] = useState(false);
+  const isAdmin = bootstrap.user.role === "admin" || !!bootstrap.user.is_default_admin;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
   const messageTrigger = useRef<HTMLButtonElement | null>(null);
@@ -531,6 +538,39 @@ export default function WorkbenchChat({
               <ArchiveRestore size={15} />
               恢复对话
             </button>
+            {isAdmin && conversationId && (
+              <button
+                className="is-danger"
+                disabled={deletingArchived}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "删除归档对话",
+                    description:
+                      "删除后将永久清除该归档对话的消息记录与未共享附件，已生成的项目任务与成果不受影响。此操作不可恢复。",
+                    confirmText: "确认删除",
+                    danger: true,
+                  });
+                  if (!ok) return;
+                  setDeletingArchived(true);
+                  try {
+                    await deleteConversation(conversationId);
+                    removeConversationStore(conversationId);
+                    window.dispatchEvent(
+                      new CustomEvent("workbench:revoked", { detail: conversationId }),
+                    );
+                    toast.success("已删除归档对话");
+                    onDeleted?.(conversationId);
+                  } catch (error) {
+                    toast.error(apiErrorMessage(error, "删除归档对话失败"));
+                  } finally {
+                    setDeletingArchived(false);
+                  }
+                }}
+              >
+                <Trash2 size={15} />
+                {deletingArchived ? "正在删除…" : "删除对话"}
+              </button>
+            )}
           </div>
         )}
         <div

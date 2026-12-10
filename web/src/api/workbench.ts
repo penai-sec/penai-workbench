@@ -125,6 +125,8 @@ export interface WorkTimelineFinding {
   is_dead_end: boolean;
   thinking_preview?: string | null;
   metadata?: Record<string, unknown> | null;
+  security_case_id?: number | null;
+  verification_state?: string | null;
   created_at?: string | null;
 }
 
@@ -191,6 +193,9 @@ export interface ConversationPage { items: WorkConversation[]; total: number; pa
 export interface ConversationQuery { query?: string; archived?: boolean; page?: number; page_size?: number; }
 export const listConversations = async (params: ConversationQuery = {}) => (await api.get<ConversationPage>("/api/copilot/conversations", { params })).data;
 export const updateConversation = async (id: number, update: { title?: string; archived?: boolean; assessment_round_id?: number | null }) => (await api.patch<WorkConversation>(`/api/copilot/conversations/${id}`, update)).data;
+export const deleteConversation = async (id: number) => {
+  await api.delete(`/api/copilot/conversations/${id}`);
+};
 export const getState = async (id: number, params?: { limit?: number; before_id?: number }) => (await api.get<WorkState>(`/api/copilot/conversations/${id}/state`, { params })).data;
 export const deleteAttachment = async (id: number) => (await api.delete<{ success: boolean; id: number }>(`/api/copilot/attachments/${id}`)).data;
 export const newConversation = async (projectId?: number, assessmentRoundId?: number) => (await api.post<WorkConversation>("/api/copilot/conversations", { project_id: projectId ?? null, ...(assessmentRoundId ? { assessment_round_id: assessmentRoundId } : {}) })).data;

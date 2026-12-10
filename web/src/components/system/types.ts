@@ -51,9 +51,12 @@ export interface SystemConfig {
 
 export interface ThinkingBlock {
   param_style: string;
-  param_key: string;
+  param_key?: string;
   enable_value: string;
   disable_value: string;
+  allowed_efforts?: string[] | null;
+  extra_params?: Record<string, unknown> | null;
+  display?: string | null;
 }
 
 export interface ModelDef {
@@ -70,6 +73,10 @@ export interface ModelDef {
   request_timeout: number | null;
   session_id_header: string | null;
   user_agent: string | null;
+  max_tokens_param?: string | null;
+  thinking_temperature?: string | number | null;
+  reasoning_history_mode?: string | null;
+  tool_choice_mode?: string | null;
   key_present: boolean;
   used_by_pools: string[];
   used_by_roles: string[];
@@ -102,6 +109,32 @@ export interface RoleCategoryItem {
   name: string;
 }
 
+export interface ModelPresetItem {
+  id: string;
+  label: string;
+  alias_suggestion: string;
+  provider_type: string;
+  base_url: string;
+  api_key_env: string;
+  max_context_length: number;
+  tools_supported: boolean;
+  vision_supported: boolean;
+  thinking_supported: boolean;
+  thinking: ThinkingBlock | null;
+  max_tokens_param?: string | null;
+  thinking_temperature?: string | number | null;
+  reasoning_history_mode?: string | null;
+  tool_choice_mode?: string | null;
+  request_timeout?: number | null;
+}
+
+export interface ProviderPresetGroup {
+  id: string;
+  label: string;
+  description: string;
+  models: ModelPresetItem[];
+}
+
 export interface ModelDefsResponse {
   models: ModelDef[];
   pools: Record<string, { members?: string[]; strategy?: string }>;
@@ -113,6 +146,7 @@ export interface ModelDefsResponse {
   param_styles: string[];
   tiers: string[];
   pool_strategies: string[];
+  provider_presets?: ProviderPresetGroup[];
 }
 
 export type ProxyScheme = "http" | "https" | "socks4" | "socks5" | "socks5h";

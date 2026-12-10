@@ -1,4 +1,4 @@
-# PenAI Workbench（独立工作台）
+# PenAI Workbench — AI 自动化渗透测试系统工作台
 
 [English](./README.md) | 简体中文
 
@@ -8,18 +8,93 @@
 ![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6.svg)
 ![OpenAPI 3.1](https://img.shields.io/badge/Protocol-OpenAPI%203.1-6BA539.svg)
 
-**PenAI Workbench** 是 PenAI 体系的开源独立员工工作台与移动端门户（`/mobile`），采用 **React 18 SPA + 零第三方运行时依赖的 Node.js/TypeScript 无状态 BFF 网关**架构。
+**PenAI** 是一套面向企业级真实安全工程的**多 Agent 协同 AI 自动化渗透测试与持续攻击面管理系统**；**PenAI Workbench** 是其开源独立作战工作台与移动端门户（`/mobile`），采用 **React 18 SPA + 零第三方运行时依赖的 Node.js/TypeScript 无状态 BFF 网关**架构。
+
+通过 PenAI Workbench，安全工程师可以用自然语言一键驱动端到端自动化渗透测试，实时观摩多 Agent 协同侦察、漏洞挖掘、因果攻击链推演与确定性验证闭环，审计全量受管网络流量，沉淀并扩展实战 Skill 与 MCP 工具生态，并通过 5 大 IM 平台在手机端随时随地掌控进度与审批高危操作。
+
+![PenAI 对话式 AI 自动化渗透工作台](./docs/images/01-ai-pentest-copilot-workspace.png)
+
+> [!CAUTION]
+> **合法使用声明**：PenAI 系统仅限用于**经过明确书面授权**的安全测试、渗透评估、SRC/漏洞研究与安全教学。严禁将本系统用于任何未授权的网络探测或攻击行为，使用者须对自身操作承担全部法律责任。
 
 > [!IMPORTANT]
-> **与 `PenAI Core` 的关系及强运行依赖说明**：
-> - `PenAI Workbench` **仅包含**面向使用者的独立工作台前端 SPA 与无状态 BFF 代理网关，**不包含**自动化渗透测试执行引擎、数据库、安全扫描工具链或管理员控制台。
-> - **本仓库无法脱离后端独立完成业务运行。** 必须连接一个正在运行的闭源上游 **`PenAI Core`** 服务（或任何完整实现开放协议 [spec/workbench-api-v1.openapi.json](./spec/workbench-api-v1.openapi.json) 的兼容后端），并使用上游签发的访问令牌（`pai_wb_...`）完成连接认证后方可使用。
+> **与 `PenAI Core` 的架构边界及运行依赖说明**：
+> - `PenAI Workbench` **仅包含**面向安全工程师与项目管理员的独立作战前端 SPA 与无状态 BFF 代理网关（`AGPL-3.0-only`），**不包含**自动化渗透执行引擎、数据库、安全工具链或平台管理控制台。
+> - **本仓库无法脱离后端独立执行渗透任务。** 必须连接一个正在运行的 **`PenAI Core`** 执行引擎（或任何完整实现开放协议 [spec/workbench-api-v1.openapi.json](./spec/workbench-api-v1.openapi.json) 的兼容后端），并使用上游签发的访问令牌（`pai_wb_...`）完成连接认证后方可使用。
 
 ---
 
-## 核心特性
+## AI 自动化渗透核心能力
 
-- **零特权、无状态**：不依赖 PostgreSQL、沙箱或任何安全工具链；容器以非 root 用户 `node`、只读根文件系统（`read_only: true`）及 `cap_drop: ALL` 运行。
+PenAI 将大模型的语义推理能力与确定性安全工具链深度融合，构建从“自然语言意图下发”到“证据闭合交付”的完整自动化渗透闭环：
+
+| 能力域 | 核心特性 |
+| :--- | :--- |
+| **自然语言编排与多 Agent 协同** | `CopilotAgent` 负责多轮自然语言需求理解与任务编排；`ReconAgent` 承担广度侦察与基线情报门；`PentestReActAgent` 承担 Web/API 漏洞挖掘、利用链构造、源码审计、Pwn/Reverse 与内网横移；`GraphReasonAgent` 与 `CampaignReasonAgent` 负责全局因果与跨资产推演；`ReportAgent` 负责结构化报告归档。支持任务运行中实时排队或立即注入人工补充指令。 |
+| **端到端攻击路径推演与目标闭环** | 自动将离散脆弱点按能力传递（如凭据泄露 → 认证绕过 → 源码/敏感数据读取 → 终局目标达成）串联为可视化因果攻击拓扑（`目标链路`），清晰展示突破阶段、前置依赖、失效路径与终局 Evidence 闭合状态。 |
+| **确定性漏洞验证门（拒绝 AI 幻觉）** | 依托独立确定性验证执行器（HTTP 重放、成对差分、多步序列、浏览器 MCP、进程验证）与证据审校机制，严格区分 **“安全影响已证明”** 与 **“待证明”**，确保每条可交付漏洞均具备真实、可复现的受管证据支撑。 |
+| **全量受管流量审计与可观测性** | 自动化测试过程中产生的全部 HTTP 报文与 TCP 连接均受管留存，支持按 Host、协议、方法、状态码与内容多维检索、查看完整报文及导入 HAR/Burp；同步提供 Agent 班次记录、意图队列、决策回放以及 Token（输入/输出/缓存命中/推理输出）精细统计。 |
+| **证据驱动的专业渗透报告一键交付** | 基于已证实案例自动编制多阶段评估报告（评估概览、渗透过程、漏洞详情、整改计划、范围与证据），严守已有证据边界不夸大风险，支持整篇预览、摘要编辑与多格式导出。 |
+| **实战 Skill 库与 MCP 工具生态** | 内置覆盖 `web-injection`、`ssrf-rce`、`jwt-oauth-abuse`、`internal-network-pivot`、`credential-bruteforce`、`client-side`、`business-logic`、`api-protocol`、`access-control-idor` 等领域的实战 Skill（支持 AI 生成与导入），并内置 Chrome DevTools 浏览器 MCP 与自定义 MCP Server 注册及调用审计。 |
+| **全渠道 IM 手机控制与高危审批** | 原生接入**企业微信、微信、飞书、QQ、钉钉** 5 大 IM 机器人与 `/mobile` 移动端 H5，随时接收漏洞发现、进度与报告推送，并在聊天窗口直接完成 Copilot 追问与高危操作审批。 |
+| **项目化授权作业与持续监测** | 支持项目级授权范围管理、版本化工作表单与多轮次持续渗透推进，配合上游 `PenAI Core` 承接 SRC 资产情报、周期性监测、N-day 专项排查及内网隧道与资产图谱视图。 |
+
+---
+
+## 实战界面与能力展示
+
+### 1. 端到端攻击路径与因果拓扑图（目标链路）
+自动追踪从入口探测到终局目标达成的完整因果链路，以多阶段突破节点与能力传递连线直观呈现攻击是如何一步步闭合的，并支持切换“因果拓扑图”与“复盘故事线”。
+
+![端到端攻击路径与因果拓扑图](./docs/images/02-attack-path-causal-graph.png)
+
+### 2. 确定性漏洞验证与安全案例管理（发现与漏洞）
+对自动化挖掘出的每项脆弱点进行严重度分级、目标路径关联统计与证明状态收敛，清晰呈现“安全影响已证明”的确定性案例与漏洞类型标签，并支持切换 `发现 DAG` 全局视图。
+
+![确定性漏洞验证与安全案例管理](./docs/images/03-verified-vulnerabilities.png)
+
+### 3. 自动化安全评估报告与交付（渗透报告）
+任务达成或阶段性收口后自动生成多阶段安全评估报告，涵盖评估概览、渗透过程、漏洞详情、整改计划与范围证据，严格依据实证结论输出核心摘要并支持在线阅读与一键导出。
+
+![自动化安全评估报告与交付](./docs/images/04-security-assessment-report.png)
+
+### 4. 全量受管网络流量审计（网络流量）
+完整记录自动化渗透期间的所有 HTTP 报文与 TCP 连接，支持关键词/Host/协议/方法/状态码组合筛选、单条报文深度查看，以及外部 HAR / Burp 流量导入协同分析。
+
+![全量受管网络流量审计](./docs/images/05-managed-network-traffic.png)
+
+### 5. 多 Agent 协同执行过程与决策回放（执行过程）
+透明呈现 `ReconAgent`、`PentestReActAgent`、`ReportAgent` 等多个智能体的并发班次记录、来源意图、驻留节点与执行产出，并支持查看`意图队列`与`决策回放`。
+
+![多 Agent 协同执行过程与决策回放](./docs/images/06-multi-agent-execution.png)
+
+### 6. 任务概览与运行可观测性（任务概览）
+集中展示本轮执行目标、任务状态、关联发现、待派发意图、活跃 Agent 数量与精细化 Token 消耗统计（输入、输出、缓存命中、推理输出及调用次数）。
+
+![任务概览与运行可观测性](./docs/images/07-task-overview-metrics.png)
+
+### 7. 实战渗透 Skill 能力库（Skill 库）
+将高频渗透经验沉淀为结构化、版本化的可复用实战 Skill，覆盖 Web 注入、SSRF/RCE、JWT/OAuth、内网穿透横移、凭据爆破、客户端漏洞、业务逻辑、API 协议与越权/IDOR，支持状态管理、一键 AI 生成与导入。
+
+![实战渗透 Skill 能力库](./docs/images/08-combat-skill-library.png)
+
+### 8. MCP 工具服务控制台（MCP 服务）
+系统内置 Chrome DevTools 浏览器 MCP（提供 29 个可用浏览器自动化与调试工具），同时支持注册第三方或自研 MCP Server、执行连接测试、查看活跃 Sessions 与工具调用审计。
+
+![MCP 工具服务控制台](./docs/images/09-mcp-service-console.png)
+
+### 9. 全渠道 IM 手机控制与移动审批（手机控制）
+支持绑定个人账号下的企业微信、微信、飞书、QQ、钉钉机器人；审批高危操作、切换会话、接收漏洞与报告通知及对 Copilot 发起追问，均可在手机聊天框内直接完成。
+
+![全渠道 IM 手机控制与移动审批](./docs/images/10-omnichannel-im-mobile-control.png)
+
+---
+
+## 工作台工程特性
+
+除了面向实战的 AI 自动化渗透交互体验，`PenAI Workbench` 在工程与安全隔离上同样遵循最小特权原则：
+
+- **零特权、无状态**：不依赖 PostgreSQL、沙箱或任何安全扫描工具链；容器以非 root 用户 `node`、只读根文件系统（`read_only: true`）及 `cap_drop: ALL` 运行。
 - **网关零第三方运行时依赖**：BFF 网关仅使用 Node.js 22 标准库（`node:http`、`node:https`、`node:crypto`、`node:fs`）构建，极大收敛供应链风险面。
 - **双认证模式**：支持 `multi_user`（团队部署，每位成员输入专属 `pai_wb_...` 令牌接入）与 `single_token`（个人或专用部署，通过 `PENAI_USER_TOKEN` 自动连接）。
 - **纵深 BFF 安全隔离**：使用 `AES-256-GCM` 密封 `HttpOnly` Cookie 保护令牌、强制双提交 CSRF 与同源校验、锁定单一上游防 SSRF，并以显式路由白名单/黑名单阻断非工作台接口。
@@ -75,16 +150,16 @@ sequenceDiagram
 | 路由 | 页面与核心能力 |
 | :--- | :--- |
 | `/connect` | 工作台访问令牌连接页（支持登录后按 `returnTo` 回跳） |
-| `/workbench` | AI Copilot 工作区，提供多轮自然语言需求编排与成果入口 |
+| `/workbench` | AI Copilot 工作区，提供多轮自然语言需求编排、实时过程追踪与成果入口 |
 | `/workbench/conversations/:conversationId` | 指定 Copilot 对话会话、私人附件管理与工作快照 |
 | `/workbench/results` | 授权项目与任务的结构化成果阅读面板 |
 | `/projects`、`/projects/:id` | 项目工作区：创建与版本化管理工作表单、查看授权范围与成果交付 |
-| `/workbench/execution-runs/:id` | 任务执行详情（只读视图） |
+| `/workbench/execution-runs/:id` | 任务执行详情（只读视图，含目标链路、发现与漏洞、流量、执行过程与报告） |
 | `/reports/:taskId` | 结构化评估报告阅读器与导出下载 |
 | `/vulnerabilities/:id` | 安全漏洞案例详情与确定性证据视图 |
 | `/operation-approvals` | 本人及管理范围内高危操作审批中心 |
-| `/workbench/skills`（`/skills`） | 浏览与使用授权 Agent Skill |
-| `/workbench/mcp`（`/mcp`） | 查看项目绑定的 MCP 服务 |
+| `/workbench/skills`（`/skills`） | 浏览、生成、导入与管理授权实战 Agent Skill |
+| `/workbench/mcp`（`/mcp`） | 管理与审计项目绑定的 MCP 服务及可用工具快照 |
 | `/mobile` | 适配手机浏览器与 IM 消息卡片跳转的轻量移动端 H5 门户 |
 
 ---
@@ -231,6 +306,8 @@ npm run dev:web
 
 ```text
 penai-workbench/
+├── docs/
+│   └── images/              # README 产品实战界面截图
 ├── gateway/
 │   ├── src/                 # 无状态 BFF 网关源码（config / allowlist / crypto / proxy / server）
 │   ├── public/              # 前端 SPA 构建产物目录

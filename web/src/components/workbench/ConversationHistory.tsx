@@ -11,8 +11,10 @@ import {
   MoreHorizontal,
   Pencil,
   Search,
+  Trash2,
 } from "lucide-react";
 import {
+  deleteConversation,
   listConversations,
   updateConversation,
   type ConversationActivityStatus,
@@ -22,7 +24,7 @@ import {
 import { apiErrorMessage } from "../../api/errors";
 import { useAuth } from "../../hooks/useAuth";
 import { Button, DropdownMenu, Input, Modal, Spinner, toast } from "../../ui";
-import { refreshConversation } from "../../context/WorkbenchStore";
+import { refreshConversation, removeConversationStore } from "../../context/WorkbenchStore";
 import { conversationDate, formatConversationTime } from "../../utils/conversationProgress";
 
 const ACTIVITY_DOT: Record<
@@ -57,7 +59,9 @@ export default function ConversationHistory({
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<WorkConversation>();
+  const [deleting, setDeleting] = useState<WorkConversation>();
   const [title, setTitle] = useState("");
+  const isAdmin = user?.role === "admin" || !!user?.is_default_admin;
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(input.trim()), 250);
     return () => window.clearTimeout(timer);
@@ -94,6 +98,22 @@ export default function ConversationHistory({
       );
     },
     onError: (error) => toast.error(apiErrorMessage(error, "对话更新失败")),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteConversation(id),
+    onSuccess: (_, id) => {
+      setDeleting(undefined);
+      removeConversationStore(id);
+      void client.invalidateQueries({
+        queryKey: ["workbench", user?.id, "conversations"],
+      });
+      window.dispatchEvent(new CustomEvent("workbench:revoked", { detail: id }));
+      if (location.pathname === `/workbench/conversations/${id}`) {
+        nav("/workbench", { replace: true });
+      }
+      toast.success("已删除归档对话");
+    },
+    onError: (error) => toast.error(apiErrorMessage(error, "删除归档对话失败")),
   });
   const items = history.data?.pages.flatMap((page) => page.items) || [];
   const names = new Map(projects.map((project) => [project.id, project.name]));
@@ -230,6 +250,19 @@ export default function ConversationHistory({
                         {archived ? <ArchiveRestore /> : <Archive />}
                         {archived ? "恢复对话" : "归档对话"}
                       </DropdownMenu.Item>
+                      {archived && isAdmin && (
+                        <>
+                          <DropdownMenu.Separator />
+                          <DropdownMenu.Item
+                            destructive
+                            disabled={deleteMutation.isPending}
+                            onSelect={() => setDeleting(conv)}
+                          >
+                            <Trash2 />
+                            删除对话
+                          </DropdownMenu.Item>
+                        </>
+                      )}
                     </DropdownMenu.Content>
                   </DropdownMenu.Root>
                 </div>
@@ -275,6 +308,42 @@ export default function ConversationHistory({
             保存名称
           </Button>
         </form>
+      </Modal>
+      <Modal
+        title="删除归档对话"
+        open={!!deleting}
+        onOpenChange={(open) => {
+          if (!open && !deleteMutation.isPending) setDeleting(undefined);
+        }}
+        footer={null}
+      >
+        <div className="ws-rename">
+          <p>
+            确定删除归档对话「{deleting?.title}」吗？删除后将永久清除该归档对话的消息记录与未共享附件，已生成的项目任务与成果不受影响。此操作不可恢复。
+          </p>
+          <div className="ws-confirm-actions">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={deleteMutation.isPending}
+              onClick={() => setDeleting(undefined)}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={!deleting || deleteMutation.isPending}
+              onClick={() => {
+                if (deleting && !deleteMutation.isPending) {
+                  deleteMutation.mutate(deleting.id);
+                }
+              }}
+            >
+              {deleteMutation.isPending ? "正在删除…" : "确认删除"}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

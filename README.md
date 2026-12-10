@@ -1,4 +1,4 @@
-# PenAI Workbench
+# PenAI Workbench — AI Automated Penetration Testing System Workbench
 
 English | [简体中文](./README.zh-CN.md)
 
@@ -8,16 +8,91 @@ English | [简体中文](./README.zh-CN.md)
 ![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6.svg)
 ![OpenAPI 3.1](https://img.shields.io/badge/Protocol-OpenAPI%203.1-6BA539.svg)
 
-**PenAI Workbench** is the open-source standalone operator workbench and mobile portal (`/mobile`) for the PenAI ecosystem, built as a **React 18 SPA + zero-dependency stateless Node.js/TypeScript BFF gateway**.
+**PenAI** is an enterprise-grade **multi-agent collaborative AI automated penetration testing and continuous attack-surface management system**; **PenAI Workbench** is its open-source standalone operator workbench and mobile portal (`/mobile`), built as a **React 18 SPA + zero-dependency stateless Node.js/TypeScript BFF gateway**.
+
+Through PenAI Workbench, security engineers can launch end-to-end automated penetration tests in natural language, observe multi-agent reconnaissance, vulnerability discovery, causal attack-path chaining, and deterministic verification in real time, audit all managed network traffic, extend combat Skills and MCP tool integrations, and stay in control via 5 major IM platforms for progress tracking and high-risk approvals.
+
+![PenAI Conversational AI Automated Penetration Testing Workbench](./docs/images/01-ai-pentest-copilot-workspace.png)
+
+> [!CAUTION]
+> **Authorized Use Only**: PenAI is strictly intended for **explicitly authorized** security testing, penetration assessments, SRC/vulnerability research, and security education. Unauthorized probing or attacks against any target are strictly prohibited; operators bear full legal responsibility for their actions.
 
 > [!IMPORTANT]
 > **Relationship with `PenAI Core` & Runtime Dependency**:
-> - `PenAI Workbench` contains **only** the standalone user-facing Web SPA and stateless BFF proxy gateway. It does **not** include the autonomous penetration-testing execution engine, database, security toolchain, or admin console.
-> - **This repository cannot execute security workflows standalone.** It depends on a running upstream **`PenAI Core`** instance (closed-source) — or any compatible backend fully implementing the open [spec/workbench-api-v1.openapi.json](./spec/workbench-api-v1.openapi.json) protocol — together with a user access token (`pai_wb_...`) issued by that upstream service.
+> - `PenAI Workbench` contains **only** the standalone user-facing Web SPA and stateless BFF proxy gateway (`AGPL-3.0-only`). It does **not** include the autonomous penetration-testing execution engine, database, security toolchain, or admin console.
+> - **This repository cannot execute security workflows standalone.** It depends on a running upstream **`PenAI Core`** instance — or any compatible backend fully implementing the open [spec/workbench-api-v1.openapi.json](./spec/workbench-api-v1.openapi.json) protocol — together with a user access token (`pai_wb_...`) issued by that upstream service.
 
 ---
 
-## Highlights
+## Core AI Penetration Testing Capabilities
+
+PenAI combines LLM semantic reasoning with deterministic security toolchains to form a complete automated penetration-testing loop from natural-language intent to evidence-backed delivery:
+
+| Capability Domain | Key Features |
+| :--- | :--- |
+| **Natural-Language Orchestration & Multi-Agent Collaboration** | `CopilotAgent` handles multi-turn natural-language intent orchestration; `ReconAgent` runs breadth reconnaissance and baseline intelligence gates; `PentestReActAgent` performs Web/API vulnerability discovery, exploit chaining, source auditing, Pwn/Reverse, and lateral movement; `GraphReasonAgent` and `CampaignReasonAgent` drive global causal and cross-asset reasoning; `ReportAgent` compiles structured assessment reports. Operators can queue or inject live guidance mid-run. |
+| **End-to-End Attack Path Reasoning & Goal Closure** | Automatically chains discrete findings via causal capability transfer (e.g., credential leak → auth bypass → source/protected data read → final objective) into an interactive causal attack topology (`Target Chain`), highlighting breakthrough stages, prerequisites, failed paths, and closed terminal Evidence. |
+| **Deterministic Verification Gate (Zero AI Hallucinations)** | Independent deterministic executors (HTTP replay, paired differential checks, multi-step sequences, browser MCP, process verification) paired with evidence review strictly separate **"Security Impact Proven"** from **"Pending Verification"**, ensuring every deliverable finding is backed by reproducible managed evidence. |
+| **Full Managed Traffic Audit & Deep Observability** | Captures every HTTP message and TCP connection generated during automated testing with multi-dimensional filtering (Host, protocol, method, status, content), full payload inspection, and HAR/Burp import; also exposes Agent shift logs, intent queues, decision replay, and granular Token accounting (input, output, cache hit, reasoning output). |
+| **Evidence-Driven Assessment Reports** | Automatically compiles multi-stage assessment reports (Overview, Pentest Process, Vulnerability Details, Remediation Plan, Scope & Evidence) from proven cases without exaggerating unverified impact, supporting inline reading, summary editing, and one-click export. |
+| **Combat Skill Library & MCP Tool Ecosystem** | Ships reusable, versioned combat Skills across `web-injection`, `ssrf-rce`, `jwt-oauth-abuse`, `internal-network-pivot`, `credential-bruteforce`, `client-side`, `business-logic`, `api-protocol`, and `access-control-idor` (with AI generation and import), plus built-in Chrome DevTools browser MCP and custom MCP Server registration and call auditing. |
+| **Omnichannel IM Mobile Control & Approvals** | Native bot integrations for **WeCom, WeChat, Lark/Feishu, QQ, and DingTalk** alongside the `/mobile` H5 portal let operators receive vulnerability, progress, and report notifications, follow up with Copilot, and approve high-risk operations right from chat. |
+| **Project-Based Operations & Continuous Monitoring** | Supports project-level authorized scope management, versioned work specifications, and multi-round assessments, working with `PenAI Core` for SRC asset intelligence, continuous monitoring, N-day sweeps, and internal tunnel/asset views. |
+
+---
+
+## Product Showcase
+
+### 1. End-to-End Attack Path & Causal Graph (`Target Chain`)
+Automatically traces the full causal path from initial entry probing to final objective achievement, visualizing multi-stage breakthroughs and capability transfers with switchable Causal Topology and Replay Storyline views.
+
+![End-to-End Attack Path and Causal Graph](./docs/images/02-attack-path-causal-graph.png)
+
+### 2. Deterministic Vulnerability Verification (`Findings & Vulnerabilities`)
+Categorizes discovered weaknesses by severity, target-path association, and verification state, surfacing deterministically proven security cases with vulnerability-type tags and a switchable `Findings DAG` view.
+
+![Deterministic Vulnerability Verification and Security Cases](./docs/images/03-verified-vulnerabilities.png)
+
+### 3. Automated Security Assessment Report (`Pentest Report`)
+Generates structured multi-stage reports upon objective completion, covering executive overview, attack process, vulnerability details, remediation plan, and scope/evidence with inline review and one-click export.
+
+![Automated Security Assessment Report](./docs/images/04-security-assessment-report.png)
+
+### 4. Managed Network Traffic Audit (`Network Traffic`)
+Records all HTTP messages and TCP connections captured during automated testing with multi-criteria filtering, raw payload inspection, and HAR/Burp import for collaborative analysis.
+
+![Managed Network Traffic Audit](./docs/images/05-managed-network-traffic.png)
+
+### 5. Multi-Agent Execution & Decision Replay (`Execution Process`)
+Displays shift-level execution records across `ReconAgent`, `PentestReActAgent`, and `ReportAgent` with originating intents, resident nodes, outputs, plus `Intent Queue` and `Decision Replay` tabs.
+
+![Multi-Agent Execution and Decision Replay](./docs/images/06-multi-agent-execution.png)
+
+### 6. Task Overview & Runtime Observability (`Task Overview`)
+Centralizes execution objective, status, linked findings, queued intents, active Agents, and detailed Token metrics (input, output, cache hit, reasoning output, and call counts).
+
+![Task Overview and Runtime Observability](./docs/images/07-task-overview-metrics.png)
+
+### 7. Combat Penetration Skill Library (`Skill Library`)
+Codifies proven penetration methodologies into reusable, versioned Skills covering Web injection, SSRF/RCE, JWT/OAuth, internal pivoting, credential bruteforcing, client-side flaws, business logic, API protocols, and access control/IDOR, with AI generation and import support.
+
+![Combat Penetration Skill Library](./docs/images/08-combat-skill-library.png)
+
+### 8. MCP Service Console (`MCP Services`)
+Includes a built-in Chrome DevTools browser MCP server (exposing 29 browser automation and inspection tools) while supporting custom MCP Server registration, connectivity testing, active session tracking, and invocation auditing.
+
+![MCP Service Console](./docs/images/09-mcp-service-console.png)
+
+### 9. Omnichannel IM Mobile Control & Approvals (`Mobile Control`)
+Bind personal bots across WeCom, WeChat, Lark/Feishu, QQ, and DingTalk to receive real-time alerts, ask Copilot follow-up questions, switch conversations, and approve high-risk operations directly from your phone.
+
+![Omnichannel IM Mobile Control and Approvals](./docs/images/10-omnichannel-im-mobile-control.png)
+
+---
+
+## Workbench Engineering Highlights
+
+Alongside its interactive AI penetration-testing workflows, **PenAI Workbench** adheres to strict least-privilege engineering and isolation defaults:
 
 - **Unprivileged & Stateless**: No database, no scanning binaries, and no sandbox privileges. The container runs as non-root `node` with a read-only root filesystem and `cap_drop: ALL`.
 - **Zero Third-Party Runtime Dependencies in the Gateway**: Built solely on Node.js 22 standard library APIs (`node:http`, `node:https`, `node:crypto`, `node:fs`), minimizing supply-chain surface.
@@ -75,16 +150,16 @@ sequenceDiagram
 | Route | View / Capability |
 | :--- | :--- |
 | `/connect` | Token connection page supporting `returnTo` redirect after handshake |
-| `/workbench` | AI Copilot workspace with multi-turn intent orchestration and quick access to results |
+| `/workbench` | AI Copilot workspace with multi-turn intent orchestration, live progress tracking, and quick access to results |
 | `/workbench/conversations/:conversationId` | Specific Copilot conversation session, private attachments, and work snapshots |
 | `/workbench/results` | Structured results view for authorized projects and tasks |
 | `/projects`, `/projects/:id` | Project workspace: create/version works, review authorized scope, and inspect deliverables |
-| `/workbench/execution-runs/:id` | Read-only task execution detail view |
+| `/workbench/execution-runs/:id` | Read-only task execution detail view (Target Chain, Findings, Traffic, Execution Process, and Report) |
 | `/reports/:taskId` | Structured assessment report reader and document download |
 | `/vulnerabilities/:id` | Security case detail and deterministic evidence view |
 | `/operation-approvals` | Approval queue for high-risk operations within the user's scope |
-| `/workbench/skills` (`/skills`) | Browse and use authorized Agent Skills |
-| `/workbench/mcp` (`/mcp`) | Inspect project-bound MCP services |
+| `/workbench/skills` (`/skills`) | Browse, generate, import, and manage authorized combat Agent Skills |
+| `/workbench/mcp` (`/mcp`) | Manage and audit project-bound MCP services and available tool snapshots |
 | `/mobile` | Lightweight mobile H5 portal tailored for mobile browsers and IM card links |
 
 ---
@@ -231,6 +306,8 @@ The full contract between `PenAI Workbench` and its upstream backend is specifie
 
 ```text
 penai-workbench/
+├── docs/
+│   └── images/              # Product UI screenshots referenced in README
 ├── gateway/
 │   ├── src/                 # Stateless BFF gateway (config, allowlist, crypto, proxy, server)
 │   ├── public/              # Built SPA static bundle output

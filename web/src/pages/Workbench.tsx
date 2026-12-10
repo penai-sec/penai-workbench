@@ -199,6 +199,7 @@ export default function Workbench() {
       context={initial?.context}
       initialResultRef={initial?.resultRef || linked}
       onConversation={(id) => nav(`/workbench/conversations/${id}`)}
+      onDeleted={() => nav("/workbench", { replace: true })}
       onOpenRequest={() =>
         nav(canDecideRequests ? "/projects?view=approvals" : "/projects?view=requests")
       }

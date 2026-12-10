@@ -3,16 +3,16 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ConversationHistory from './ConversationHistory';
-const mocks = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn(), refresh: vi.fn() }));
-vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 2 } }) }));
-vi.mock('../../api/workbench', () => ({ listConversations: mocks.list, updateConversation: mocks.update }));
-vi.mock('../../context/WorkbenchStore', () => ({ refreshConversation: mocks.refresh }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn(), remove: vi.fn(), refresh: vi.fn(), removeStore: vi.fn(), user: { id: 2, role: 'user' as string, is_default_admin: false } }));
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user }) }));
+vi.mock('../../api/workbench', () => ({ listConversations: mocks.list, updateConversation: mocks.update, deleteConversation: mocks.remove }));
+vi.mock('../../context/WorkbenchStore', () => ({ refreshConversation: mocks.refresh, removeConversationStore: mocks.removeStore }));
 const conversation = { id: 12, title: '访问控制分析', project_id: 1, status: 'ACTIVE', last_activity_at: new Date().toISOString() };
 const result = { items: [conversation], total: 1, page: 1, page_size: 30 };
 let client: QueryClient;
 function Location() { return <output aria-label="地址">{useLocation().pathname}</output>; }
 function mount(archived = false) { return render(<MemoryRouter><QueryClientProvider client={client}><ConversationHistory browser archived={archived} onSelect={vi.fn()}/><Location/></QueryClientProvider></MemoryRouter>); }
-beforeEach(() => { vi.clearAllMocks(); client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }); mocks.list.mockResolvedValue(result); mocks.update.mockResolvedValue(conversation); });
+beforeEach(() => { vi.clearAllMocks(); mocks.user = { id: 2, role: 'user', is_default_admin: false }; client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }); mocks.list.mockResolvedValue(result); mocks.update.mockResolvedValue(conversation); mocks.remove.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); client.clear(); });
 it('searches through the server and loads additional history pages', async () => {
   mocks.list.mockImplementation(async ({ page, query }) => query ? { ...result, items: [], total: 0 } : page === 1 ? { ...result, total: 31 } : { ...result, page: 2, items: [{ ...conversation, id: 13, title: '更早的对话' }] });
@@ -76,4 +76,43 @@ it('renders activity status indicator and persistent metadata for all conversati
   expect(completedBtn).toHaveAccessibleDescription(/通用咨询/);
   expect(screen.getByLabelText('执行中')).toBeInTheDocument();
   expect(screen.getByLabelText('已完成')).toBeInTheDocument();
+});
+
+it('hides delete action for non-admin and active conversations', async () => {
+  mocks.list.mockResolvedValue({ ...result, items: [{ ...conversation, status: 'ARCHIVED' }] });
+  mount(true);
+  await screen.findByRole('button', { name: '访问控制分析' });
+  fireEvent.keyDown(screen.getByRole('button', { name: '访问控制分析的操作' }), { key: 'Enter' });
+  expect(await screen.findByRole('menuitem', { name: '恢复对话' })).toBeVisible();
+  expect(screen.queryByRole('menuitem', { name: '删除对话' })).toBeNull();
+  cleanup();
+
+  mocks.user = { id: 1, role: 'admin', is_default_admin: true };
+  mocks.list.mockResolvedValue(result);
+  mount(false);
+  await screen.findByRole('button', { name: '访问控制分析' });
+  fireEvent.keyDown(screen.getByRole('button', { name: '访问控制分析的操作' }), { key: 'Enter' });
+  expect(await screen.findByRole('menuitem', { name: '归档对话' })).toBeVisible();
+  expect(screen.queryByRole('menuitem', { name: '删除对话' })).toBeNull();
+});
+
+it('allows admin to confirm and delete an archived conversation', async () => {
+  mocks.user = { id: 1, role: 'admin', is_default_admin: true };
+  mocks.list.mockResolvedValue({ ...result, items: [{ ...conversation, status: 'ARCHIVED' }] });
+  render(
+    <MemoryRouter initialEntries={['/workbench/conversations/12']}>
+      <QueryClientProvider client={client}>
+        <ConversationHistory browser archived onSelect={vi.fn()} />
+        <Location />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  await screen.findByRole('button', { name: '访问控制分析' });
+  fireEvent.keyDown(screen.getByRole('button', { name: '访问控制分析的操作' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: '删除对话' }));
+  expect(await screen.findByRole('heading', { name: '删除归档对话' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+  await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(12));
+  expect(mocks.removeStore).toHaveBeenCalledWith(12);
+  expect(screen.getByLabelText('地址')).toHaveTextContent('/workbench');
 });

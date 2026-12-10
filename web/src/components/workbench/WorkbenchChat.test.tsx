@@ -3,15 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import WorkbenchChat, { ActionPreview } from './WorkbenchChat';
 import type { WorkBootstrap, WorkState, WorkAction } from '../../api/workbench';
-const mocks = vi.hoisted(() => ({ send: vi.fn(), control: vi.fn(), stopConv: vi.fn(), execQueued: vi.fn(), cancelQueued: vi.fn(), delAttachment: vi.fn(), newConv: vi.fn(), refresh: vi.fn(), decision: vi.fn(), upload: vi.fn(), get: vi.fn(), update: vi.fn(), timeline: vi.fn(), taskTimeline: vi.fn(), state: {} as { data?: WorkState; loading: boolean; revoked?: boolean; error?: string } }));
-vi.mock('../../api/workbench', () => ({ sendWorkMessage: mocks.send, controlWork: mocks.control, stopConversationExecution: mocks.stopConv, executeQueuedMessage: mocks.execQueued, cancelQueuedMessage: mocks.cancelQueued, deleteAttachment: mocks.delAttachment, newConversation: mocks.newConv, decideAction: mocks.decision, updateConversation: mocks.update, getWorkTimeline: mocks.timeline, getTaskTimeline: mocks.taskTimeline }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), control: vi.fn(), stopConv: vi.fn(), execQueued: vi.fn(), cancelQueued: vi.fn(), delAttachment: vi.fn(), newConv: vi.fn(), refresh: vi.fn(), removeStore: vi.fn(), decision: vi.fn(), upload: vi.fn(), get: vi.fn(), update: vi.fn(), delConv: vi.fn(), timeline: vi.fn(), taskTimeline: vi.fn(), state: {} as { data?: WorkState; loading: boolean; revoked?: boolean; error?: string } }));
+vi.mock('../../api/workbench', () => ({ sendWorkMessage: mocks.send, controlWork: mocks.control, stopConversationExecution: mocks.stopConv, executeQueuedMessage: mocks.execQueued, cancelQueuedMessage: mocks.cancelQueued, deleteAttachment: mocks.delAttachment, newConversation: mocks.newConv, decideAction: mocks.decision, updateConversation: mocks.update, deleteConversation: mocks.delConv, getWorkTimeline: mocks.timeline, getTaskTimeline: mocks.taskTimeline }));
 vi.mock('../../api/client', () => ({ default: { post: mocks.upload, get: mocks.get } }));
-vi.mock('../../context/WorkbenchStore', () => ({ useWorkbenchConversation: () => mocks.state, refreshConversation: mocks.refresh }));
+vi.mock('../../context/WorkbenchStore', () => ({ useWorkbenchConversation: () => mocks.state, refreshConversation: mocks.refresh, removeConversationStore: mocks.removeStore }));
 vi.mock("./ImConnections", () => ({default: () => <button>IM 连接</button>}));
 vi.mock("./ChatOutputContext", () => ({default: () => <div>评估上下文</div>}));
 vi.mock("./ProjectOutputs", () => ({default: ({ projectId }: { projectId: number }) => <div>项目成果 · 项目 #{projectId}</div>}));
 const bootstrap = { user: { id: 2, is_default_admin: false, workbench_capabilities: ['work.query'] }, projects: [{ id: 1, name: '项目一', member_role: 'operator' }], model_access: true, operations: [] } as unknown as WorkBootstrap;
-beforeEach(() => { window.dispatchEvent(new Event('workbench:reset')); vi.clearAllMocks(); mocks.state = { loading: false, data: { conversation: { id: 1, title: '当前工作', project_id: 1 }, messages: [], tasks: [], actions: [], works: [], decisions: [], attachments: [], last_event_id: 0, run: { id: 4, status: 'WAITING_WORK', desired_state: 'RUNNING', plan: [], error_message: null, completed_at: null } } }; mocks.send.mockResolvedValue({}); mocks.control.mockResolvedValue({}); mocks.stopConv.mockResolvedValue({ stopped_run_ids: [], stopped_work_ids: [], paused_queue_count: 0 }); mocks.execQueued.mockResolvedValue({}); mocks.cancelQueued.mockResolvedValue({}); mocks.delAttachment.mockResolvedValue({ success: true }); mocks.timeline.mockResolvedValue(undefined); mocks.taskTimeline.mockResolvedValue(undefined); });
+beforeEach(() => { window.dispatchEvent(new Event('workbench:reset')); vi.clearAllMocks(); mocks.state = { loading: false, data: { conversation: { id: 1, title: '当前工作', project_id: 1 }, messages: [], tasks: [], actions: [], works: [], decisions: [], attachments: [], last_event_id: 0, run: { id: 4, status: 'WAITING_WORK', desired_state: 'RUNNING', plan: [], error_message: null, completed_at: null } } }; mocks.send.mockResolvedValue({}); mocks.control.mockResolvedValue({}); mocks.stopConv.mockResolvedValue({ stopped_run_ids: [], stopped_work_ids: [], paused_queue_count: 0 }); mocks.execQueued.mockResolvedValue({}); mocks.cancelQueued.mockResolvedValue({}); mocks.delAttachment.mockResolvedValue({ success: true }); mocks.delConv.mockResolvedValue(undefined); mocks.timeline.mockResolvedValue(undefined); mocks.taskTimeline.mockResolvedValue(undefined); });
 afterEach(cleanup);
 function mount() { return render(<ConfirmProvider><WorkbenchChat bootstrap={bootstrap} conversationId={1} onConversation={vi.fn()} /></ConfirmProvider>); }
 function openTurnResults() { fireEvent.click(screen.getByRole('button', { name: '本轮成果' })); }
@@ -186,9 +186,26 @@ it('does not navigate back to a draft when an in-flight send completes after unm
 it('does not send to an archived conversation and restores it explicitly', async () => {
   mocks.state.data!.conversation.status = 'ARCHIVED'; mocks.update.mockResolvedValue({ id: 1, status: 'ACTIVE' });
   mount(); expect(screen.getByRole('textbox')).toBeDisabled();
+  expect(screen.queryByRole('button', { name: '删除对话' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '恢复对话' }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(1, { archived: false }));
   expect(mocks.control).not.toHaveBeenCalled();
+});
+
+it('allows admin to confirm and delete an archived conversation from the banner', async () => {
+  mocks.state.data!.conversation.status = 'ARCHIVED';
+  const adminBootstrap = {
+    ...bootstrap,
+    user: { ...bootstrap.user, id: 1, role: 'admin', is_default_admin: true },
+  } as unknown as WorkBootstrap;
+  const onDeleted = vi.fn();
+  render(<ConfirmProvider><WorkbenchChat bootstrap={adminBootstrap} conversationId={1} onConversation={vi.fn()} onDeleted={onDeleted} /></ConfirmProvider>);
+  fireEvent.click(screen.getByRole('button', { name: '删除对话' }));
+  expect(await screen.findByRole('heading', { name: '删除归档对话' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+  await waitFor(() => expect(mocks.delConv).toHaveBeenCalledWith(1));
+  expect(mocks.removeStore).toHaveBeenCalledWith(1);
+  expect(onDeleted).toHaveBeenCalledWith(1);
 });
 
 it('preserves scroll position when reading older messages and offers the latest progress', async () => {
@@ -568,6 +585,11 @@ it('renders thinking blocks, objective result card without raw vulnerability wal
   const view = mount();
   expect(await screen.findByText('flag-{demo-34787}')).toBeVisible();
   expect(screen.queryByText(/超级冗长的原始技术细节字段/)).toBeNull();
+  const vulnSection = view.container.querySelector('.ws-conclusion-vulns') as HTMLElement;
+  const objectiveCard = screen.getByLabelText('目标达成结果');
+  expect(vulnSection).not.toBeNull();
+  expect(within(vulnSection).getByText('GET /?name= 服务端模板求值导致命令执行与文件泄露')).toBeVisible();
+  expect(vulnSection.compareDocumentPosition(objectiveCard) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
 
   // 展开过程并点击 Thinking 思考行：轻量详情默认保持右侧分栏，支持一键放大并在关闭后恢复默认分栏
   fireEvent.click(view.container.querySelector('.ws-activity-disclosure summary')!);
@@ -709,19 +731,19 @@ it('renders markdown in activity stream findings and thinking rows while preserv
   data.decisions = [{ message_id: 1, decision: { action: 'CREATE', summary: '' }, resolution: { status: 'CREATED', work_id: 33 } }];
 
   const view = mount();
-  const findingBtn = (await screen.findAllByRole('button', { name: /位置/ }))[0];
-  const findingText = findingBtn.querySelector('.ws-finding-text')!;
-  expect(findingText.querySelector('h3')?.textContent).toBe('位置');
-  expect(findingText.querySelector('code')?.textContent).toBe('name');
-  expect(findingText.querySelector('strong')?.textContent).toBe('49');
-  expect(findingText.querySelector('li')?.textContent).toBe('证据项');
-  expect(findingText.textContent).not.toContain('### 位置');
+  await screen.findByText(/1 个 Agent/);
+  expect(view.container.querySelector('.ws-finding-highlights')).toBeNull();
+
+  fireEvent.click(view.container.querySelector('.ws-activity-disclosure summary')!);
+  const findingBtn = screen.getByRole('button', { name: /位置/ });
+  expect(findingBtn.querySelector('.ws-finding-card-title')?.textContent).toBe('位置');
+  expect(findingBtn.querySelector('.ws-finding-card-summary')?.textContent).toContain('参数 name 渲染 49');
+  expect(findingBtn.textContent).not.toContain('### 位置');
 
   fireEvent.click(findingBtn);
   expect(screen.getByRole('heading', { name: '关键发现详情' })).toBeVisible();
   expect(findingBtn).toHaveClass('is-selected');
 
-  fireEvent.click(view.container.querySelector('.ws-activity-disclosure summary')!);
   const goalEl = view.container.querySelector('.ws-activity-goal')!;
   expect(goalEl.querySelector('code')?.textContent).toBe('name');
   const shiftIntentEl = view.container.querySelector('.ws-agent-shift-intent')!;
@@ -1052,4 +1074,299 @@ it('omits current project banner in turnResults when conversation has no associa
   openTurnResults();
   const inspector = view.container.querySelector('.wb-inspector') as HTMLElement;
   expect(within(inspector).queryByRole('region', { name: '当前项目' })).toBeNull();
+});
+
+it('renders compact vulnerability summary cards in chat and isolates technical details inside collapsible inspector sections', async () => {
+  const at = '2026-12-09T10:00:00Z';
+  const vulnContent = [
+    '## 漏洞来源',
+    '在授权测试流程对 http://192.168.215.2/levell14.php 的实际验证中，确认目标未能维持既定安全边界。',
+    '',
+    '## 漏洞产生点',
+    'http://192.168.215.2/levell14.php 未能维持安全约束：禁止未授权认证绕过。',
+    '',
+    '## 漏洞发现过程',
+    'Action #33293 的原始请求与执行回执已归档；触发动作（HTTP_REQUEST）实际观察到的结果：绕过认证并回显 $flag。',
+    '',
+    '## 漏洞详细描述',
+    '在 http://192.168.215.2/levell14.php 触发 AUTH_BYPASS 漏洞后，已观测到的直接安全影响为：以数组形式提交 param1/param2 使 md5() 均返回 NULL 且严格比较 NULL===NULL 成立，校验门被绕过并直接输出 flag.php 内容。',
+    '',
+    '## 技术细节',
+    '- exploit_contract:',
+    '  - core: param1[]=1&param2[]=2',
+    '  - sink:',
+    '    - component: PHP 登录校验条件',
+    '  - success_oracle:',
+    '    - evidence_action_id: 33293',
+    '  - transport:',
+    '    - method: POST',
+  ].join('\n');
+
+  mocks.timeline.mockResolvedValue({
+    work_id: 71,
+    summary: {
+      status: 'COMPLETED',
+      stage: 'CLOSED',
+      elapsed_seconds: 24,
+      tokens: 4096,
+      task_count: 1,
+      completed_task_count: 1,
+      agent_count: 1,
+      active_agent_count: 0,
+      tool_call_count: 0,
+      thinking_count: 0,
+      intents_pending: 0,
+      has_report: false,
+      finding_count: 1,
+      high_finding_count: 1,
+      objective_total: 0,
+      objective_achieved: 0,
+    },
+    tasks: [{ id: 171, name: '192.168.215.2 渗透获取flag', target: 'http://192.168.215.2/', status: 'GOAL_REACHED', phase: 'CLOSED', started_at: at, completed_at: at }],
+    objectives: [],
+    agents: [{
+      id: 701,
+      task_id: 171,
+      agent_type: 'PentestReActAgent',
+      status: 'DONE',
+      intent_direction: '验证 levell14.php 认证逻辑',
+      started_at: at,
+      completed_at: at,
+      tool_call_count: 0,
+      finding_count: 1,
+    }],
+    thinking: [],
+    tool_calls: [],
+    findings: [{
+      id: 901,
+      task_id: 171,
+      agent_id: 701,
+      type: 'VULNERABILITY',
+      content: vulnContent,
+      severity: 'HIGH',
+      status: 'PROJECTED',
+      is_dead_end: false,
+      security_case_id: 501,
+      verification_state: 'IMPACT_PROVEN',
+      metadata: {
+        title: 'levell14.php 数组参数 MD5 严格比较认证绕过',
+        vuln_type: 'AUTH_BYPASS',
+        entrypoint: 'http://192.168.215.2/levell14.php',
+        parameter: 'param1,param2',
+        case_id: 501,
+        exploit_contract: { core: 'param1[]=1&param2[]=2' },
+      },
+      created_at: at,
+    }],
+    milestones: [],
+  });
+
+  const data = mocks.state.data!;
+  data.works = [{
+    id: 71,
+    project_id: 1,
+    status: 'COMPLETED',
+    stage: 'CLOSED',
+    spec: { name: '192.168.215.2 渗透获取flag', goal: '获取 flag', acceptance: [] },
+    tasks: [{ id: 171, project_id: 1, name: '192.168.215.2 渗透获取flag', target: 'http://192.168.215.2/', status: 'GOAL_REACHED', owner_id: 2, started_at: at, completed_at: at }],
+    events: [{ id: 1, type: 'work.completed', data: {}, created_at: at }],
+    tokens: 4096,
+    created_at: at,
+    completed_at: at,
+    last_event_id: 1,
+  } as unknown as WorkState['works'][number]];
+  data.messages = [{ id: 1, role: 'user', content: 'http://192.168.215.2/ 渗透获取flag', metadata: {}, created_at: at }];
+  data.decisions = [{ message_id: 1, decision: { action: 'CREATE', summary: '' }, resolution: { status: 'CREATED', work_id: 71 } }];
+
+  const view = mount();
+  await screen.findByText(/1 个 Agent/);
+  expect(view.container.querySelector('.ws-finding-highlights')).toBeNull();
+
+  // 任务结束后，收口区直接展示紧凑漏洞卡片且绝不泄露技术细节块
+  const conclusionVulns = view.container.querySelector('.ws-conclusion-vulns') as HTMLElement;
+  expect(conclusionVulns).not.toBeNull();
+  const conclusionCards = conclusionVulns.querySelectorAll('.ws-finding-card');
+  expect(conclusionCards).toHaveLength(1);
+  expect(within(conclusionCards[0] as HTMLElement).getByText('levell14.php 数组参数 MD5 严格比较认证绕过')).toBeVisible();
+
+  // 对话流中（包含展开「执行过程」后的班次内 finding 卡片）绝不泄露技术细节块
+  const chatTranscript = view.container.querySelector('.wb-messages') as HTMLElement;
+  expect(chatTranscript).not.toBeNull();
+  expect(chatTranscript.textContent).not.toContain('exploit_contract');
+  expect(chatTranscript.textContent).not.toContain('param1[]=1&param2[]=2');
+  expect(chatTranscript.textContent).not.toContain('success_oracle');
+  expect(chatTranscript.textContent).not.toContain('## 技术细节');
+
+  fireEvent.click(view.container.querySelector('.ws-activity-disclosure summary')!);
+  const activityDisclosure = view.container.querySelector('.ws-activity-disclosure') as HTMLElement;
+  const cards = activityDisclosure.querySelectorAll('.ws-finding-card');
+  expect(cards).toHaveLength(1);
+  const card = cards[0] as HTMLElement;
+  expect(card).toBeVisible();
+  expect(within(card).getByText('高危')).toBeVisible();
+  expect(within(card).getByText('AUTH_BYPASS')).toBeVisible();
+  expect(within(card).getByText('影响已证明')).toBeVisible();
+  expect(within(card).getByText('http://192.168.215.2/levell14.php')).toBeVisible();
+  expect(within(card).getByText(/以数组形式提交 param1\/param2/)).toBeVisible();
+  expect(chatTranscript.textContent).not.toContain('exploit_contract');
+  expect(chatTranscript.textContent).not.toContain('param1[]=1&param2[]=2');
+  expect(chatTranscript.textContent).not.toContain('success_oracle');
+
+  // 点击摘要卡片，右侧打开关键发现详情
+  fireEvent.click(card);
+  const inspector = view.container.querySelector('.wb-inspector') as HTMLElement;
+  expect(within(inspector).getByRole('heading', { name: '关键发现详情' })).toBeVisible();
+  expect(within(inspector).getByRole('button', { name: /查看完整漏洞报告与复现证据/ })).toBeVisible();
+
+  // 正文区域剥离了技术细节块，技术细节与利用契约默认折叠
+  const detailSection = inspector.querySelector('.ws-inspector-section') as HTMLElement;
+  expect(detailSection.textContent).not.toContain('exploit_contract');
+
+  const techDisclosure = within(inspector).getByText('技术细节与利用契约').closest('details') as HTMLDetailsElement;
+  expect(techDisclosure).not.toHaveAttribute('open');
+  fireEvent.click(techDisclosure.querySelector('summary')!);
+  expect(techDisclosure).toHaveAttribute('open');
+  expect(techDisclosure.textContent).toContain('exploit_contract');
+  expect(techDisclosure.textContent).toContain('param1[]=1&param2[]=2');
+});
+
+it('renders vulnerability cards above achieved objective card with structured lead and numbered step list', async () => {
+  const at = '2026-12-10T06:40:00Z';
+  const caseItem = {
+    ref: { kind: 'case', id: '601', project_id: 1, work_id: 81 },
+    title: 'levell14.php 参数类型混淆认证绕过',
+    summary: '已观测到的直接安全影响为：提交数组参数绕过严格比较并输出 flag。',
+    verification: 'VERIFIED',
+    proof_state: 'IMPACT_PROVEN',
+    severity: 'HIGH',
+    target: 'http://192.168.215.2/levell14.php',
+    occurred_at: at,
+    sources: [{ work_id: 81 }],
+  };
+  mocks.get.mockImplementation(async (url: string) => {
+    if (url.startsWith('/api/copilot/results/case/601')) {
+      return {
+        data: {
+          item: caseItem,
+          conclusion: '已验证可通过提交数组参数绕过认证并输出 flag。',
+          steps: [],
+          evidence: [],
+          path: [],
+          properties: [],
+          receipts: [],
+          availability: {},
+        },
+      };
+    }
+    return {
+      data: {
+        items: [caseItem],
+        summary: { total: 1, counts: { case: 1 }, verified_findings: 1, pending_findings: 0, achieved_objectives: 1, restricted: {}, active_work_count: 0 },
+        total: 1,
+        page: 1,
+        page_size: 25,
+      },
+    };
+  });
+  mocks.timeline.mockResolvedValue({
+    work_id: 81,
+    summary: {
+      status: 'COMPLETED',
+      stage: 'CLOSED',
+      elapsed_seconds: 30,
+      tokens: 8000,
+      task_count: 1,
+      completed_task_count: 1,
+      agent_count: 1,
+      active_agent_count: 0,
+      tool_call_count: 0,
+      thinking_count: 0,
+      intents_pending: 0,
+      has_report: false,
+      finding_count: 1,
+      high_finding_count: 1,
+      objective_total: 1,
+      objective_achieved: 1,
+    },
+    tasks: [{ id: 181, name: '目标达成条理化测试', target: 'http://192.168.215.2/', status: 'GOAL_REACHED', phase: 'CLOSED', started_at: at, completed_at: at }],
+    objectives: [{
+      id: 301,
+      task_id: 181,
+      title: '取得 flag 并形成完整利用链路',
+      description: '读取 flag',
+      status: 'ACHIEVED',
+      result_summary:
+        '在 192.168.215.2 目标系统上通过三级缺陷链取得 flag。链路：(1) GET /leveldo4.php?password=ffifdyop —— 原始 MD5 拼接绕过；(2) GET /levels91.php?a=QNKCDZO&b=s878926199a —— 宽松比较哈希碰撞；(3) POST /levell14.php —— 数组参数使 NULL===NULL 成立并输出 flag。',
+      result_value: 'flag-{dsakjhd-asdha-asdhas}',
+      achieved_at: at,
+    }],
+    agents: [],
+    thinking: [],
+    tool_calls: [],
+    findings: [{
+      id: 951,
+      task_id: 181,
+      agent_id: null,
+      type: 'VULNERABILITY',
+      content: '## 漏洞详细描述\n已观测到的直接安全影响为：提交数组参数绕过严格比较并输出 flag。',
+      severity: 'HIGH',
+      status: 'PROJECTED',
+      is_dead_end: false,
+      security_case_id: 601,
+      verification_state: 'IMPACT_PROVEN',
+      metadata: {
+        vuln_type: 'AUTH_BYPASS',
+        entrypoint: 'http://192.168.215.2/levell14.php',
+        parameter: 'param1,param2',
+      },
+      created_at: at,
+    }],
+    milestones: [],
+  });
+
+  const data = mocks.state.data!;
+  data.works = [{
+    id: 81,
+    project_id: 1,
+    status: 'COMPLETED',
+    stage: 'CLOSED',
+    spec: { name: '目标达成条理化测试', goal: '获取 flag', acceptance: [] },
+    tasks: [{ id: 181, project_id: 1, name: '目标达成条理化测试', target: 'http://192.168.215.2/', status: 'GOAL_REACHED', owner_id: 2, started_at: at, completed_at: at }],
+    events: [{ id: 1, type: 'work.completed', data: {}, created_at: at }],
+    tokens: 8000,
+    created_at: at,
+    completed_at: at,
+    last_event_id: 1,
+  } as unknown as WorkState['works'][number]];
+  data.messages = [{ id: 1, role: 'user', content: 'http://192.168.215.2/ 渗透获取flag', metadata: {}, created_at: at }];
+  data.decisions = [{ message_id: 1, decision: { action: 'CREATE', summary: '' }, resolution: { status: 'CREATED', work_id: 81 } }];
+
+  const view = mount();
+  expect(await screen.findByText('flag-{dsakjhd-asdha-asdhas}')).toBeVisible();
+
+  // 收口区漏洞卡片展示在目标达成卡片正上方，且底部不再重复展示同一 case 链接
+  const conclusion = view.container.querySelector('.ws-conclusion-section') as HTMLElement;
+  const vulnSection = conclusion.querySelector('.ws-conclusion-vulns') as HTMLElement;
+  const card = screen.getByLabelText('目标达成结果');
+  expect(vulnSection).not.toBeNull();
+  expect(within(vulnSection).getByText('发现漏洞')).toBeVisible();
+  expect(within(vulnSection).getByText('levell14.php 参数类型混淆认证绕过')).toBeVisible();
+  expect(within(vulnSection).getByText('AUTH_BYPASS')).toBeVisible();
+  expect(vulnSection.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  expect(conclusion.querySelectorAll('.ws-result-links button')).toHaveLength(0);
+
+  // 点击漏洞卡片高亮选中并打开详情
+  const vulnBtn = within(vulnSection).getByRole('button', { name: /levell14\.php 参数类型混淆认证绕过/ });
+  fireEvent.click(vulnBtn);
+  expect(vulnBtn).toHaveClass('is-selected');
+  expect(await screen.findByRole('heading', { name: 'levell14.php 参数类型混淆认证绕过' })).toBeVisible();
+
+  expect(within(card).getByText('目标达成')).toBeVisible();
+  expect(within(card).getByText('目标结果')).toBeVisible();
+  expect(card.querySelector('.ws-objective-lead')?.textContent).toContain('在 192.168.215.2 目标系统上通过三级缺陷链取得 flag');
+  const steps = card.querySelectorAll('.ws-objective-step');
+  expect(steps).toHaveLength(3);
+  expect(steps[0].querySelector('.ws-objective-step-headline')?.textContent).toBe('GET /leveldo4.php?password=ffifdyop');
+  expect(steps[0].querySelector('.ws-objective-step-detail')?.textContent).toContain('原始 MD5 拼接绕过');
+  expect(steps[2].querySelector('.ws-objective-step-headline')?.textContent).toBe('POST /levell14.php');
 });

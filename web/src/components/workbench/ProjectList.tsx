@@ -107,7 +107,7 @@ function ProjectDeleteDialog({
           </div>
         </div>
         <p className="text-xs leading-relaxed text-[var(--text-3)]">
-          此操作将永久清理该项目及其包含的所有执行任务、授权策略和测试成果，删除后不可恢复。
+          此操作将永久清理该项目及其包含的所有工作台对话、执行任务、授权策略和测试成果，删除后不可恢复。
         </p>
       </div>
     </Modal>
@@ -173,6 +173,14 @@ export default function ProjectList({
 
   const refreshList = () => {
     void queryClient.invalidateQueries({ queryKey: ["projects"] });
+    void result.refetch();
+  };
+
+  const handleProjectDeleted = () => {
+    void queryClient.invalidateQueries({ queryKey: ["projects"] });
+    void queryClient.invalidateQueries({ queryKey: ["workbench"] });
+    void queryClient.invalidateQueries({ queryKey: ["project-bootstrap"] });
+    void queryClient.invalidateQueries({ queryKey: ["mobile-conversations"] });
     void result.refetch();
   };
 
@@ -369,7 +377,7 @@ export default function ProjectList({
         project={deletingProject}
         open={!!deletingProject}
         onClose={() => setDeletingProject(undefined)}
-        onDeleted={refreshList}
+        onDeleted={handleProjectDeleted}
       />
     </section>
   );

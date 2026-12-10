@@ -253,6 +253,12 @@ function entry(id: number) {
 export function refreshConversation(id: number) {
   return entry(id).refresh();
 }
+export function removeConversationStore(id: number) {
+  const store = entries.get(id);
+  if (!store) return;
+  disposeStore(store);
+  entries.delete(id);
+}
 export function loadOlderMessages(id: number) {
   return entry(id).loadOlder();
 }

@@ -33,6 +33,7 @@ import { SafeMarkdown } from "../../ui";
 import ProjectLink from "./ProjectLink";
 import { Status } from "./WorkPrimitives";
 import { workSteps, type ReaderObject, type TaskWorkspaceTab } from "./conversationTranscript";
+import { extractFindingPresentation } from "./findingPresentation";
 
 type Read = (object: ReaderObject) => void;
 
@@ -192,6 +193,78 @@ function ThinkingRow({
   );
 }
 
+export function FindingSummaryCard({
+  severity,
+  title,
+  vulnType,
+  proofStateLabel,
+  summary,
+  entrypoint,
+  parameter,
+  hasTechnicalDetails,
+  selected,
+  onOpen,
+}: {
+  severity: string;
+  title: string;
+  vulnType?: string;
+  proofStateLabel?: string;
+  summary?: string;
+  entrypoint?: string;
+  parameter?: string;
+  hasTechnicalDetails?: boolean;
+  selected: boolean;
+  onOpen: () => void;
+}) {
+  const sev = String(severity || "INFO").toLowerCase();
+  const sevLabel = SEVERITY_LABEL[String(severity || "").toUpperCase()] ?? severity;
+  const hasMeta = Boolean(entrypoint || parameter || hasTechnicalDetails);
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`ws-finding-card${selected ? " is-selected" : ""}`}
+      aria-current={selected ? "true" : undefined}
+      onClick={onOpen}
+      onKeyDown={(event) => handleInteractiveKeyDown(event, onOpen)}
+    >
+      <div className="ws-finding-card-head">
+        <div className="ws-finding-card-head-main">
+          <span className={`ws-finding-sev is-${sev}`}>{sevLabel}</span>
+          <span className="ws-finding-card-title">{title}</span>
+          {vulnType && (
+            <span className="ws-finding-tag font-mono">{vulnType}</span>
+          )}
+          {proofStateLabel && (
+            <span className="ws-finding-tag is-state">{proofStateLabel}</span>
+          )}
+        </div>
+        <span className="ws-finding-card-cta">
+          <span>详情</span>
+          <ArrowUpRight size={12} />
+        </span>
+      </div>
+      {summary && <p className="ws-finding-card-summary">{summary}</p>}
+      {hasMeta && (
+        <div className="ws-finding-card-meta">
+          {entrypoint && (
+            <span className="ws-finding-meta-path font-mono" title={entrypoint}>
+              {entrypoint}
+            </span>
+          )}
+          {parameter && (
+            <span className="ws-finding-meta-param">参数：{parameter}</span>
+          )}
+          {hasTechnicalDetails && (
+            <span className="ws-finding-meta-tech">含技术细节</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FindingRow({
   workId,
   finding,
@@ -203,22 +276,20 @@ function FindingRow({
   selected: boolean;
   read: Read;
 }) {
-  const sev = String(finding.severity || "INFO").toLowerCase();
-  const open = () => read({ kind: "finding", workId, finding });
+  const presentation = extractFindingPresentation(finding);
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={`ws-finding-row${selected ? " is-selected" : ""}`}
-      aria-current={selected ? "true" : undefined}
-      onClick={open}
-      onKeyDown={(event) => handleInteractiveKeyDown(event, open)}
-    >
-      <span className={`ws-finding-sev is-${sev}`}>
-        {SEVERITY_LABEL[String(finding.severity || "").toUpperCase()] ?? finding.severity}
-      </span>
-      <ActivityMarkdown className="ws-finding-text" content={finding.content} />
-    </div>
+    <FindingSummaryCard
+      severity={finding.severity}
+      title={presentation.title}
+      vulnType={presentation.vulnType}
+      proofStateLabel={presentation.proofStateLabel}
+      summary={presentation.summary}
+      entrypoint={presentation.entrypoint}
+      parameter={presentation.parameter}
+      hasTechnicalDetails={presentation.hasTechnicalDetails}
+      selected={selected}
+      onOpen={() => read({ kind: "finding", workId, finding })}
+    />
   );
 }
 
@@ -414,23 +485,13 @@ export default function WorkActivityStream({
   const thinkings = timeline?.thinking ?? [];
   const milestones = timeline?.milestones ?? [];
 
-  const highFindings = findings
-    .filter(
-      (f) =>
-        !f.is_dead_end &&
-        ["CRITICAL", "HIGH", "MEDIUM"].includes(String(f.severity).toUpperCase()),
-    )
-    .slice(0, 3);
-  const highlightedFindings = highFindings.length
-    ? highFindings
-    : findings.filter((f) => !f.is_dead_end).slice(0, 2);
-
   const hasRichTimeline =
     Boolean(timeline) &&
     (agents.length > 0 ||
       toolCalls.length > 0 ||
       thinkings.length > 0 ||
-      milestones.length > 0);
+      milestones.length > 0 ||
+      findings.length > 0);
 
   const callsByAgent = new Map<number, WorkTimelineToolCall[]>();
   const orphanCalls: WorkTimelineToolCall[] = [];
@@ -590,20 +651,6 @@ export default function WorkActivityStream({
             );
           })}
         </ul>
-      )}
-
-      {highlightedFindings.length > 0 && (
-        <div className="ws-finding-highlights" aria-label="关键发现摘要">
-          {highlightedFindings.map((finding) => (
-            <FindingRow
-              key={finding.id}
-              workId={work.id}
-              finding={finding}
-              selected={activeSelectionKey === `finding:${work.id}:${finding.id}`}
-              read={read}
-            />
-          ))}
-        </div>
       )}
 
       <details className="ws-turn-trace ws-activity-disclosure" open={!finished}>

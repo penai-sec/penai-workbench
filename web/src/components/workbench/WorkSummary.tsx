@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { ArrowUpRight, Award } from "lucide-react";
+import { ArrowUpRight, Award, ShieldAlert } from "lucide-react";
 import type {
   ConversationAuthorization,
   WorkProject,
@@ -15,9 +15,11 @@ import { formatConversationTime, workProgressStage } from "../../utils/conversat
 import CopilotMarkdown from "../copilot/CopilotMarkdown";
 import { STATE_LABELS } from "./WorkPrimitives";
 import { ResultLinks } from "./ConversationResults";
-import { forWorks, type Catalog } from "./turnResults";
+import { forWorks, resultIdentity, type Catalog } from "./turnResults";
 import { requestLabel, workSteps, type ReaderObject, type TurnRecords } from "./conversationTranscript";
-import WorkActivityStream from "./WorkActivityStream";
+import WorkActivityStream, { FindingSummaryCard } from "./WorkActivityStream";
+import { parseObjectiveSummary } from "./objectiveSummary";
+import { collectFinishedVulnerabilities, type FinishedVulnerabilityCard } from "./findingPresentation";
 
 type Read = (object: ReaderObject) => void;
 export function TaskLink({
@@ -78,12 +80,20 @@ function ArchiveSummary({
   loaded,
   hasConclusion,
   timeline,
+  vulnCards,
+  read,
+  recordsKey,
+  activeSelectionKey,
 }: {
   items: ResultItem[];
   work: WorkSnapshot;
   loaded: boolean;
   hasConclusion: boolean;
   timeline?: WorkTimeline;
+  vulnCards: FinishedVulnerabilityCard[];
+  read: Read;
+  recordsKey: string;
+  activeSelectionKey?: string;
 }) {
   const report = items.find((i) => i.ref.kind === "report" && i.summary);
   const achievedObjectives = (timeline?.objectives ?? []).filter(
@@ -115,32 +125,129 @@ function ArchiveSummary({
 
   return (
     <>
+      {vulnCards.length > 0 && (
+        <section className="ws-conclusion-vulns" aria-label="已发现漏洞">
+          <div className="ws-conclusion-vulns-head">
+            <ShieldAlert size={14} className="shrink-0 text-danger" />
+            <strong>发现漏洞</strong>
+            <span className="ws-conclusion-vulns-count">{vulnCards.length} 项</span>
+          </div>
+          <div className="ws-conclusion-vulns-list">
+            {vulnCards.slice(0, 6).map((card) => (
+              <FindingSummaryCard
+                key={card.key}
+                severity={card.severity}
+                title={card.title}
+                vulnType={card.vulnType}
+                proofStateLabel={card.proofStateLabel}
+                summary={card.summary}
+                entrypoint={card.entrypoint}
+                parameter={card.parameter}
+                hasTechnicalDetails={card.hasTechnicalDetails}
+                selected={activeSelectionKey === card.selectionKey}
+                onOpen={() => {
+                  if (card.resultItem) {
+                    read({
+                      kind: "result",
+                      reference: card.resultItem.ref,
+                      title: card.title,
+                      turn: recordsKey,
+                    });
+                  } else if (card.finding) {
+                    read({
+                      kind: "finding",
+                      workId: work.id,
+                      finding: card.finding,
+                    });
+                  }
+                }}
+              />
+            ))}
+          </div>
+          {vulnCards.length > 6 && (
+            <button
+              type="button"
+              className="ws-text-link"
+              onClick={() => read({ kind: "turnResults", turn: recordsKey })}
+            >
+              查看全部漏洞与成果（{vulnCards.length}） <ArrowUpRight size={13} />
+            </button>
+          )}
+        </section>
+      )}
       {achievedObjectives.map((obj) => {
         const valueText =
           obj.result_value != null && obj.result_value !== ""
             ? formatResultValueText(obj.result_value)
             : undefined;
+        const parsedSummary = obj.result_summary
+          ? parseObjectiveSummary(obj.result_summary)
+          : undefined;
         return (
           <div key={obj.id} className="ws-objective-card" aria-label="目标达成结果">
             <div className="ws-objective-card-head">
-              <Award size={15} className="shrink-0 text-ok" />
-              <strong>目标达成：{obj.title}</strong>
+              <Award size={15} className="mt-0.5 shrink-0 text-ok" />
+              <span className="ws-objective-badge">目标达成</span>
+              <strong className="ws-objective-title">{obj.title}</strong>
             </div>
-            {obj.result_summary && (
-              <CopilotMarkdown className="cp-markdown ws-objective-card-summary">
-                {obj.result_summary}
-              </CopilotMarkdown>
-            )}
             {valueText && (
               <div className="ws-objective-result-value">
+                <span className="ws-objective-result-label">目标结果</span>
                 <code>{valueText}</code>
                 <CopyButton text={valueText} label="结果" />
+              </div>
+            )}
+            {parsedSummary && (
+              <div className="ws-objective-card-body">
+                {parsedSummary.mode === "structured" ? (
+                  <>
+                    {parsedSummary.lead && (
+                      <div className="ws-objective-lead">
+                        <CopilotMarkdown className="cp-markdown">
+                          {parsedSummary.lead}
+                        </CopilotMarkdown>
+                      </div>
+                    )}
+                    {parsedSummary.sectionLabel && (
+                      <div className="ws-objective-steps-label">
+                        {parsedSummary.sectionLabel}
+                      </div>
+                    )}
+                    <ol className="ws-objective-steps">
+                      {parsedSummary.steps.map((step) => (
+                        <li key={step.index} className="ws-objective-step">
+                          <span className="ws-objective-step-num" aria-hidden="true">
+                            {step.index}
+                          </span>
+                          <div className="ws-objective-step-content">
+                            {step.headline && (
+                              <div
+                                className={`ws-objective-step-headline${
+                                  step.isCodeHeadline ? " is-code" : ""
+                                }`}
+                              >
+                                {step.headline}
+                              </div>
+                            )}
+                            <CopilotMarkdown className="cp-markdown ws-objective-step-detail">
+                              {step.detail}
+                            </CopilotMarkdown>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                ) : (
+                  <CopilotMarkdown className="cp-markdown ws-objective-card-summary">
+                    {parsedSummary.markdown}
+                  </CopilotMarkdown>
+                )}
               </div>
             )}
           </div>
         );
       })}
-      {!hasConclusion && !achievedObjectives.length && (
+      {!hasConclusion && !achievedObjectives.length && !vulnCards.length && (
         <CopilotMarkdown className="cp-markdown ws-turn-lead-md">
           {briefSummary}
         </CopilotMarkdown>
@@ -169,7 +276,7 @@ function ArchiveSummary({
           </p>
         ))}
       {work.reason && <p>{work.reason}</p>}
-      {loaded && !items.length && !achievedObjectives.length && (
+      {loaded && !items.length && !achievedObjectives.length && !vulnCards.length && (
         <p className="ws-record-note">当前可见范围暂无归档成果。</p>
       )}
     </>
@@ -227,14 +334,25 @@ function WorkReply({
     .filter((step) => step.task?.completed_at && step.at === step.task.completed_at)
     .pop();
 
+  const vulnCards = finished
+    ? collectFinishedVulnerabilities(items, timeline?.findings ?? [], work.id)
+    : [];
+  const shownCaseKeys = new Set(
+    vulnCards.flatMap((c) => (c.resultItem ? [resultIdentity(c.resultItem.ref)] : [])),
+  );
+  const bottomItems =
+    finished && shownCaseKeys.size > 0
+      ? items.filter((i) => !shownCaseKeys.has(resultIdentity(i.ref)))
+      : items;
+
   const prioritized = [
-    ...items.filter((i) => i.ref.kind === "report"),
-    ...items.filter((i) => i.ref.kind === "objective"),
-    ...items.filter((i) => i.ref.kind === "case"),
+    ...bottomItems.filter((i) => i.ref.kind === "report"),
+    ...bottomItems.filter((i) => i.ref.kind === "objective"),
+    ...bottomItems.filter((i) => i.ref.kind === "case"),
   ];
   const visible = prioritized.slice(0, 4);
-  if (!visible.length && items.length) {
-    visible.push(...items.slice(0, 2));
+  if (!visible.length && bottomItems.length) {
+    visible.push(...bottomItems.slice(0, 2));
   }
 
   return (
@@ -271,6 +389,10 @@ function WorkReply({
             loaded={catalog.loaded}
             hasConclusion={!!conclusion}
             timeline={timeline}
+            vulnCards={vulnCards}
+            read={read}
+            recordsKey={records.key}
+            activeSelectionKey={activeSelectionKey}
           />
         ) : blocked ? (
           <>
@@ -323,7 +445,7 @@ function WorkReply({
             }
           />
         )}
-        {items.length > visible.length && (
+        {bottomItems.length > visible.length && (
           <button
             className="ws-text-link"
             onClick={() => read({ kind: "turnResults", turn: records.key })}

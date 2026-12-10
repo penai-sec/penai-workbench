@@ -205,10 +205,19 @@ export default function ChatInspector({ data, bootstrap, object, rounds, catalog
         />
       );
       break;
-    case "finding":
+    case "finding": {
+      const work = data?.works.find((w) => w.id === object.workId);
       title = "关键发现详情";
-      body = <FindingDetailView finding={object.finding} />;
+      body = (
+        <FindingDetailView
+          finding={object.finding}
+          workId={object.workId}
+          projectId={work?.project_id ?? data?.conversation.project_id ?? undefined}
+          onSelect={read}
+        />
+      );
       break;
+    }
     case "milestone":
       title = `关键节点 · ${object.milestone.event_type}`;
       body = <MilestoneDetailView milestone={object.milestone} />;

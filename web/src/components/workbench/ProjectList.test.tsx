@@ -115,6 +115,7 @@ describe("ProjectList - 编辑与删除功能", () => {
   });
 
   it("点击删除按钮弹出确认对话框，确认后调用删除 API", async () => {
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
     render(
       <MemoryRouter>
         <QueryClientProvider client={queryClient}>
@@ -128,12 +129,17 @@ describe("ProjectList - 编辑与删除功能", () => {
 
     expect(await screen.findByRole("dialog", { name: "删除业务项目" })).toBeVisible();
     expect(screen.getByText(/确定要删除业务项目/)).toBeInTheDocument();
+    expect(screen.getByText(/工作台对话/)).toBeInTheDocument();
 
     const confirmBtn = screen.getByRole("button", { name: "确认删除" });
     fireEvent.click(confirmBtn);
 
     await waitFor(() => {
       expect(mockDeleteProject).toHaveBeenCalledWith(101);
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["projects"] });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["workbench"] });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["project-bootstrap"] });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["mobile-conversations"] });
     });
   });
 });

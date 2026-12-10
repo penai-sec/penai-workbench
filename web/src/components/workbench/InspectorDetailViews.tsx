@@ -1,4 +1,4 @@
-import { ArrowUpRight, Terminal } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Terminal } from "lucide-react";
 import type {
   WorkTimelineAgent,
   WorkTimelineFinding,
@@ -13,6 +13,7 @@ import CopilotMarkdown from "../copilot/CopilotMarkdown";
 import { Status } from "./WorkPrimitives";
 import type { ReaderObject } from "./conversationTranscript";
 import { StructuredValue } from "./ResultReader";
+import { extractFindingPresentation } from "./findingPresentation";
 
 function formatDurationMs(ms?: number | null) {
   if (ms == null || ms < 0) return "—";
@@ -217,7 +218,7 @@ export function AgentDetailView({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <SeverityBadge severity={finding.severity} />
-                  <span className="truncate">{finding.content}</span>
+                  <span className="truncate">{extractFindingPresentation(finding).title}</span>
                 </span>
                 <ArrowUpRight size={13} className="shrink-0 text-ink-3" />
               </button>
@@ -229,7 +230,38 @@ export function AgentDetailView({
   );
 }
 
-export function FindingDetailView({ finding }: { finding: WorkTimelineFinding }) {
+export function FindingDetailView({
+  finding,
+  workId,
+  projectId,
+  onSelect,
+}: {
+  finding: WorkTimelineFinding;
+  workId?: number;
+  projectId?: number;
+  onSelect?: (object: ReaderObject) => void;
+}) {
+  const presentation = extractFindingPresentation(finding);
+  const typeDisplay =
+    presentation.vulnType && presentation.vulnType !== finding.type
+      ? `${presentation.vulnType} (${finding.type})`
+      : finding.type;
+  const stateDisplay = presentation.proofStateLabel
+    ? `${presentation.proofStateLabel} · ${finding.status}`
+    : finding.is_dead_end
+      ? `${finding.status} · 已判定死路`
+      : finding.status;
+  const hasTechSection = Boolean(
+    presentation.technicalDetailsMd || presentation.exploitContract !== undefined,
+  );
+  const techCopyText =
+    presentation.technicalDetailsMd ||
+    (presentation.exploitContract !== undefined
+      ? typeof presentation.exploitContract === "string"
+        ? presentation.exploitContract
+        : JSON.stringify(presentation.exploitContract, null, 2)
+      : "");
+
   return (
     <div className="text-xs leading-relaxed">
       <dl className="ws-reader-facts">
@@ -238,16 +270,57 @@ export function FindingDetailView({ finding }: { finding: WorkTimelineFinding })
           <SeverityBadge severity={finding.severity} />
         </dd>
         <dt>发现类型</dt>
-        <dd className="font-mono">{finding.type}</dd>
-        <dt>生命周期状态</dt>
-        <dd>{finding.is_dead_end ? `${finding.status} · 已判定死路` : finding.status}</dd>
+        <dd className="font-mono">{typeDisplay}</dd>
+        <dt>验证状态</dt>
+        <dd>{stateDisplay}</dd>
+        {presentation.entrypoint && (
+          <>
+            <dt>入口位置</dt>
+            <dd className="font-mono break-all">{presentation.entrypoint}</dd>
+          </>
+        )}
+        {presentation.parameter && (
+          <>
+            <dt>参数</dt>
+            <dd className="font-mono">{presentation.parameter}</dd>
+          </>
+        )}
         <dt>记录时间</dt>
         <dd>{formatConversationTime(finding.created_at, true) ?? "—"}</dd>
       </dl>
 
+      {presentation.caseId !== undefined && onSelect && (
+        <div className="mt-3">
+          <button
+            type="button"
+            className="ws-inspector-case-link"
+            onClick={() =>
+              onSelect({
+                kind: "result",
+                reference: {
+                  kind: "case",
+                  id: String(presentation.caseId),
+                  project_id: projectId,
+                  work_id: workId,
+                },
+                title: presentation.title,
+              })
+            }
+          >
+            <span>查看完整漏洞报告与复现证据</span>
+            <ArrowUpRight size={13} />
+          </button>
+        </div>
+      )}
+
       <section className="ws-inspector-section">
         <h3>发现详情</h3>
-        <CopilotMarkdown className="cp-markdown">{finding.content}</CopilotMarkdown>
+        {presentation.title && (
+          <h4 className="mb-2 text-[13px] font-semibold text-ink">{presentation.title}</h4>
+        )}
+        <CopilotMarkdown className="cp-markdown">
+          {presentation.bodyWithoutTech || finding.content}
+        </CopilotMarkdown>
       </section>
 
       {finding.thinking_preview && (
@@ -257,11 +330,40 @@ export function FindingDetailView({ finding }: { finding: WorkTimelineFinding })
         </section>
       )}
 
+      {hasTechSection && (
+        <details className="ws-inspector-disclosure">
+          <summary>
+            <ChevronRight size={13} className="ws-milestone-chevron" />
+            <span>技术细节与利用契约</span>
+            <span className="ws-inspector-disclosure-hint">默认折叠</span>
+          </summary>
+          <div className="ws-inspector-disclosure-body">
+            {techCopyText && (
+              <div className="mb-2 flex justify-end">
+                <CopyButton text={techCopyText} label="技术细节" />
+              </div>
+            )}
+            {presentation.technicalDetailsMd ? (
+              <CopilotMarkdown className="cp-markdown">
+                {presentation.technicalDetailsMd}
+              </CopilotMarkdown>
+            ) : (
+              <StructuredValue value={presentation.exploitContract} />
+            )}
+          </div>
+        </details>
+      )}
+
       {finding.metadata && Object.keys(finding.metadata).length > 0 && (
-        <section className="ws-inspector-section">
-          <h3>结构化元数据</h3>
-          <StructuredValue value={finding.metadata} />
-        </section>
+        <details className="ws-inspector-disclosure">
+          <summary>
+            <ChevronRight size={13} className="ws-milestone-chevron" />
+            <span>原始结构化元数据</span>
+          </summary>
+          <div className="ws-inspector-disclosure-body">
+            <StructuredValue value={finding.metadata} />
+          </div>
+        </details>
       )}
     </div>
   );
@@ -427,7 +529,7 @@ export function TaskTimelineSection({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <SeverityBadge severity={finding.severity} />
-                  <span className="truncate">{finding.content}</span>
+                  <span className="truncate">{extractFindingPresentation(finding).title}</span>
                 </span>
                 <ArrowUpRight size={13} className="shrink-0 text-ink-3" />
               </button>
